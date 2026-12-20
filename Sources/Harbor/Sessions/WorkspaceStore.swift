@@ -206,12 +206,17 @@ final class WorkspaceStore: ObservableObject {
         move(id, to: tabs[indexOfTab(for: project)].id)
     }
 
-    /// Moves a session by hand. Without a tab, it gets a new one.
-    func place(_ id: String, in tabID: String?) {
+    /// Moves a session by hand into another tab.
+    func place(_ id: String, in tabID: String) {
         sessions[id]!.isPlaced = true
-        if let tabID { return move(id, to: tabID) }
+        move(id, to: tabID)
+    }
+
+    /// Moves a session by hand into a new tab at this place in the row.
+    func placeInNewTab(_ id: String, at position: Int) {
+        sessions[id]!.isPlaced = true
         let tab = WorkTab.make()
-        tabs.append(tab)
+        tabs.insert(tab, at: min(position, tabs.count))
         move(id, to: tab.id)
     }
 
@@ -224,9 +229,11 @@ final class WorkspaceStore: ObservableObject {
         return true
     }
 
-    /// A tab dragged onto another takes its place; the tabs between move over by one.
-    func moveTab(_ id: String, onto target: String) {
-        guard id != target, let from = tabs.firstIndex(where: { $0.id == id }), let to = tabs.firstIndex(where: { $0.id == target }) else { return }
+    /// A tab dropped into a gap of the row; the gap is counted before the tab leaves its place.
+    func moveTab(_ id: String, to gap: Int) {
+        guard let from = tabs.firstIndex(where: { $0.id == id }) else { return }
+        let to = gap > from ? gap - 1 : gap
+        guard to != from else { return }
         tabs.insert(tabs.remove(at: from), at: to)
         changed()
     }

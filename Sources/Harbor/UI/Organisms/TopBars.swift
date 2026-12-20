@@ -1,3 +1,4 @@
+import HarborCore
 import SwiftUI
 
 @MainActor
@@ -16,8 +17,9 @@ struct TopBars: View {
     @ObservedObject var automations: AutomationStore
     @ObservedObject var todos: TodoStore
     unowned let actions: SessionActions
-    /// The tab, or the new tab place (an empty id), a dragged session is over.
-    @State private var dropTab: String?
+    /// Where something dragged over the tab row would go.
+    @State private var dropSpot: TabDropSpot?
+    @State private var tabFrames: [String: CGRect] = [:]
     @State private var tabClicks = DoubleClick()
     @State private var clickedTab: String?
 
@@ -51,22 +53,31 @@ struct TopBars: View {
         if isDouble { actions.renameTab(tab) }
     }
 
-    private func target(_ id: String, _ isTargeted: Bool) {
-        if isTargeted { dropTab = id } else if dropTab == id { dropTab = nil }
+    private func spot(at point: CGPoint) -> TabDropSpot {
+        let frames = store.tabs.compactMap { tab in tabFrames[tab.id].map { (id: tab.id, minX: Double($0.minX), maxX: Double($0.maxX)) } }
+        return TabDropSpot.at(Double(point.x), in: frames, intoTabs: store.draggedSession != nil)
     }
 
-    private func drop(_ items: [String], on tabID: String?) -> Bool {
-        dropTab = nil
-        guard let item = items.first else { return false }
-        // The drag ends first, so its picture leaves the pointer at once; the change follows right after.
+    private func drop(_ item: String, at spot: TabDropSpot) -> Bool {
         if let session = DragPayload.sessionID(in: item) {
-            guard store.tabs.first(where: { $0.id == tabID })?.layout.sessions.contains(session) != true else { return false }
-            DispatchQueue.main.async { [store] in store.place(session, in: tabID) }
+            switch spot {
+            case .tab(let tabID):
+                guard store.tabs.first(where: { $0.id == tabID })?.layout.sessions.contains(session) == false else { return false }
+                AfterDrag.run { [store] in store.place(session, in: tabID) }
+            case .gap(let gap):
+                AfterDrag.run { [store] in store.placeInNewTab(session, at: gap) }
+            }
             return true
         }
-        guard let tabID, let dragged = DragPayload.tabID(in: item) else { return false }
-        DispatchQueue.main.async { [store] in store.moveTab(dragged, onto: tabID) }
+        guard case .gap(let gap) = spot, let dragged = DragPayload.tabID(in: item) else { return false }
+        AfterDrag.run { [store] in store.moveTab(dragged, to: gap) }
         return true
+    }
+
+    /// Where the bar marking a gap sits.
+    private func gapX(_ gap: Int) -> CGFloat? {
+        guard gap < store.tabs.count else { return store.tabs.last.flatMap { tabFrames[$0.id]?.maxX } }
+        return tabFrames[store.tabs[gap].id]?.minX
     }
 
     @ViewBuilder private var secondRow: some View {
@@ -75,23 +86,32 @@ struct TopBars: View {
             HStack(spacing: 0) {
                 ForEach(Array(store.tabs.enumerated()), id: \.element.id) { index, tab in
                     TabItem(title: store.title(of: tab), status: store.status(of: tab), number: index + 1,
-                            isSelected: tab.id == store.selectedTabID, isDropTarget: dropTab == tab.id) { click(tab) }
+                            isSelected: tab.id == store.selectedTabID, isDropTarget: dropSpot == .tab(tab.id)) { click(tab) }
                         .draggable(DragPayload.tab(tab.id)) { DragLabel(title: store.title(of: tab)) }
-                        .dropDestination(for: String.self) { items, _ in drop(items, on: tab.id) } isTargeted: { target(tab.id, $0) }
                         .contextMenu { Button(Labels.renameTab) { actions.renameTab(tab) } }
+                        .background(GeometryReader { proxy in
+                            Color.clear.preference(key: TabFrames.self, value: [tab.id: proxy.frame(in: .named(TabFrames.space))])
+                        })
                 }
                 // While a session is dragged, the rest of the row takes it into a tab of its own.
                 ZStack(alignment: .leading) {
                     Color.clear
                     if store.draggedSession != nil {
                         Text("+ \(Labels.newTab)").padding(.horizontal, 14).frame(maxHeight: .infinity)
-                            .foregroundStyle(Color.theme(dropTab == "" ? \.text : \.muted))
-                            .background(dropTab == "" ? Color.theme(\.blue).opacity(0.3) : .clear)
+                            .foregroundStyle(Color.theme(dropSpot == .gap(store.tabs.count) ? \.text : \.muted))
                     }
                 }
                 .contentShape(Rectangle())
-                .dropDestination(for: String.self) { items, _ in drop(items, on: nil) } isTargeted: { target("", $0) }
             }
+            .coordinateSpace(name: TabFrames.space)
+            .onPreferenceChange(TabFrames.self) { tabFrames = $0 }
+            // A gap a session or tab would go into is marked with a bar, as in a browser's tab row.
+            .overlay(alignment: .topLeading) {
+                if case .gap(let gap) = dropSpot, let x = gapX(gap) {
+                    Color.theme(\.blue).frame(width: 3).offset(x: x - 1.5)
+                }
+            }
+            .onDrop(of: [.utf8PlainText], delegate: TabRowDrop(spot: spot(at:), show: { dropSpot = $0 }, perform: drop))
         case .automations:
             HintBar(title: Labels.automationCount(automations.automations.count, running: automations.running.count),
                     hints: [("↑↓", Labels.move), ("Enter", Labels.openSession), ("R", Labels.runNow), ("X", Labels.dismiss),

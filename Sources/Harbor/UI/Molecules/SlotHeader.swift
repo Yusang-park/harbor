@@ -32,7 +32,7 @@ struct SlotHeader: View {
                 ForEach(store.tabs.filter { !$0.layout.sessions.contains(sessionID) }) { tab in
                     Button(store.title(of: tab)) { store.place(sessionID, in: tab.id) }
                 }
-                Button(Labels.newTab) { store.place(sessionID, in: nil) }
+                Button(Labels.newTab) { store.placeInNewTab(sessionID, at: store.tabs.count) }
             }
             Divider()
             Button(Labels.closeSession, action: onClose)
