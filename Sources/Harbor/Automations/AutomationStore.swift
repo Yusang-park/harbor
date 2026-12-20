@@ -6,15 +6,15 @@ import HarborCore
 final class AutomationStore: ObservableObject {
     private static let keptRuns = 20
     private static let runLimit: TimeInterval = 30 * 60
-    private static let rules = """
+    private static var rules: String { """
     You run on a schedule in the background, and nobody watches you work. The person reads only your final reply, as a report.
-    Start the reply with one line of at most 30 characters that states the result, such as "심사 통과, 출시 대기" or "변화 없음". \
-    Then give the details in a few short lines. Write the report in Korean.
+    Start the reply with one line of at most 30 characters that states the result, such as "Approved, waiting to release" or "No change". \
+    Then give the details in a few short lines. Write the report in \(Language.current.reportLanguage).
     Only look and report. Do not change files, publish, send messages or buy anything, even if the task seems to call for it; \
     say in the report what the person should do instead.
 
     Task:
-    """
+    """ }
 
     @Published private(set) var automations: [Automation] = []
     @Published private(set) var running: Set<String> = []

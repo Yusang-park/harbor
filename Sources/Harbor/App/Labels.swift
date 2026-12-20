@@ -2,164 +2,171 @@ import HarborCore
 import Foundation
 
 enum Labels {
-    static let sessions = "세션"
-    static let newSession = "새 세션"
-    static let newTab = "새 탭"
-    static let agent = "에이전트"
-    static let emptySlot = "빈 칸"
-    static let waiting = "대기"
-    static let next = "다음"
-    static let noneWaiting = "대기 중인 세션 없음"
-    static let listening = "듣는 중"
-    static let dismiss = "무시"
-    static let openFolder = "폴더 열기…"
-    static let rename = "이름 변경…"
-    static let renameTab = "탭 이름 변경…"
-    static let closeSession = "세션 닫기"
-    static let split = "위아래로 나누기"
-    static let close = "닫기"
-    static let cancel = "취소"
-    static let save = "저장"
-    static let name = "이름"
-    static let closeQuestion = "이 세션을 닫을까요?"
-    static let closeDetail = "실행 중인 작업도 함께 종료됩니다."
-    static let nextTab = "다음 탭"
-    static let previousTab = "이전 탭"
-    static let fullScreen = "전체 화면"
-    static let quit = "Harbor 종료"
-    static let edit = "편집"
-    static let copy = "복사"
-    static let paste = "붙여넣기"
-    static let cut = "잘라내기"
-    static let selectAll = "모두 선택"
-    static let undo = "실행 취소"
-    static let view = "보기"
-    static let settings = "설정"
-    static let translate = "번역"
-    static let translating = "번역 중"
-    static let translateSelection = "선택한 글 번역"
-    static let translateAndRevise = "번역과 수정"
-    static let requestHint = "수정할 내용을 입력하세요. 예: 더 짧게, 일본어로"
-    static let revise = "수정"
-    static let insert = "입력창에 넣기"
-    static let assistantStopped = "Claude Code가 응답하지 않았습니다. 로그인 상태를 확인하세요."
-    static let home = "홈"
-    static let sessionLimit = "한 탭에 모을 세션 수"
-    static let moveToTab = "탭으로 이동"
-    static let voice = "음성 입력"
-    static let dictate = "말하기 시작 / 끝"
-    static let submitsDictation = "받아 적은 뒤 Enter"
-    static let keepsVoiceModel = "음성 모델 항상 올려 두기 (2.5GB)"
-    static let transcribing = "받아 적는 중"
-    static let voiceFailed = "음성 입력을 하지 못했습니다"
-    static let voiceMicrophone = "마이크를 쓸 수 없습니다. 시스템 설정 > 개인정보 보호 및 보안 > 마이크에서 Harbor를 켜세요."
-    static let voiceNotInstalled = "음성 모델이 설치되지 않았습니다. scripts/setup-voice.sh를 한 번 실행하세요."
-    static let voiceStopped = "음성 모델이 응답하지 않았습니다."
-    static let on = "켬"
-    static let off = "끔"
-    static let back = "돌아가기"
-    static let goToTab = "탭에서 열기"
-    static let model = "모델"
-    static let tabs = "탭"
-    static let tools = "도구"
-    static let waitingSessions = "대기 중인 세션"
-    static let nextWaiting = "다음 세션"
-    static let openByNumber = "번호로 열기"
-    static let focusLeft = "왼쪽 칸"
-    static let focusRight = "오른쪽 칸"
-    static let focusUp = "위 칸"
-    static let focusDown = "아래 칸"
-    static let pressNewKeys = "새 키를 누르세요 · Delete 해제"
-    static let none = "없음"
-    static let restore = "기본값"
-    static let restoreDetail = "단축키를 처음 상태로 되돌리기"
-    static let shortcutInvalid = "⌘, ⌥, ⌃ 중 하나를 함께 누르세요. ⌘1–9와 ⌥1–9는 바꿀 수 없습니다."
+    /// The Korean words, or the English ones.
+    static func pick(_ korean: String, _ english: String) -> String { Language.current == .korean ? korean : english }
 
-    static let automations = "오토메이션"
-    static let longTerm = "장기"
-    static let todo = "할 일"
+    static var sessions: String { pick("세션", "Sessions") }
+    static var newSession: String { pick("새 세션", "New session") }
+    static var newTab: String { pick("새 탭", "New tab") }
+    static var agent: String { pick("에이전트", "Agent") }
+    static var emptySlot: String { pick("빈 칸", "Empty slot") }
+    static var waiting: String { pick("대기", "Waiting") }
+    static var next: String { pick("다음", "next") }
+    static var noneWaiting: String { pick("대기 중인 세션 없음", "No sessions waiting") }
+    static var listening: String { pick("듣는 중", "Listening") }
+    static var dismiss: String { pick("무시", "Dismiss") }
+    static var openFolder: String { pick("폴더 열기…", "Open folder…") }
+    static var rename: String { pick("이름 변경…", "Rename…") }
+    static var renameTab: String { pick("탭 이름 변경…", "Rename tab…") }
+    static var closeSession: String { pick("세션 닫기", "Close session") }
+    static var split: String { pick("위아래로 나누기", "Cut in two") }
+    static var close: String { pick("닫기", "Close") }
+    static var cancel: String { pick("취소", "Cancel") }
+    static var save: String { pick("저장", "Save") }
+    static var name: String { pick("이름", "Name") }
+    static var closeQuestion: String { pick("이 세션을 닫을까요?", "Close this session?") }
+    static var closeDetail: String { pick("실행 중인 작업도 함께 종료됩니다.", "Anything running in it stops too.") }
+    static var nextTab: String { pick("다음 탭", "Next tab") }
+    static var previousTab: String { pick("이전 탭", "Previous tab") }
+    static var fullScreen: String { pick("전체 화면", "Full screen") }
+    static var quit: String { pick("Harbor 종료", "Quit Harbor") }
+    static var edit: String { pick("편집", "Edit") }
+    static var copy: String { pick("복사", "Copy") }
+    static var paste: String { pick("붙여넣기", "Paste") }
+    static var cut: String { pick("잘라내기", "Cut") }
+    static var selectAll: String { pick("모두 선택", "Select all") }
+    static var undo: String { pick("실행 취소", "Undo") }
+    static var view: String { pick("보기", "View") }
+    static var settings: String { pick("설정", "Settings") }
+    static var translate: String { pick("번역", "Translate") }
+    static var translating: String { pick("번역 중", "Translating") }
+    static var translateSelection: String { pick("선택한 글 번역", "Translate selection") }
+    static var translateAndRevise: String { pick("번역과 수정", "Translate and rewrite") }
+    static var requestHint: String { pick("수정할 내용을 입력하세요. 예: 더 짧게, 일본어로", "Say what to change, such as: shorter, in Japanese") }
+    static var revise: String { pick("수정", "Rewrite") }
+    static var insert: String { pick("입력창에 넣기", "Put in the prompt") }
+    static var assistantStopped: String { pick("Claude Code가 응답하지 않았습니다. 로그인 상태를 확인하세요.", "Claude Code did not answer. Check that it is signed in.") }
+    static var home: String { pick("홈", "Home") }
+    static var sessionLimit: String { pick("한 탭에 모을 세션 수", "Sessions a tab collects") }
+    static var moveToTab: String { pick("탭으로 이동", "Move to tab") }
+    static var voice: String { pick("음성 입력", "Dictation") }
+    static var dictate: String { pick("말하기 시작 / 끝", "Start / stop speaking") }
+    static var submitsDictation: String { pick("받아 적은 뒤 Enter", "Press Enter after dictation") }
+    static var keepsVoiceModel: String { pick("음성 모델 항상 올려 두기 (2.5GB)", "Keep the voice model loaded (2.5 GB)") }
+    static var transcribing: String { pick("받아 적는 중", "Transcribing") }
+    static var voiceFailed: String { pick("음성 입력을 하지 못했습니다", "Dictation did not work") }
+    static var voiceMicrophone: String { pick("마이크를 쓸 수 없습니다. 시스템 설정 > 개인정보 보호 및 보안 > 마이크에서 Harbor를 켜세요.", "Harbor cannot use the microphone. Turn Harbor on in System Settings > Privacy & Security > Microphone.") }
+    static var voiceNotInstalled: String { pick("음성 모델이 설치되지 않았습니다. scripts/setup-voice.sh를 한 번 실행하세요.", "The voice model is not installed. Run scripts/setup-voice.sh once.") }
+    static var voiceStopped: String { pick("음성 모델이 응답하지 않았습니다.", "The voice model did not answer.") }
+    static var on: String { pick("켬", "On") }
+    static var off: String { pick("끔", "Off") }
+    static var back: String { pick("돌아가기", "Back") }
+    static var goToTab: String { pick("탭에서 열기", "Open in tab") }
+    static var model: String { pick("모델", "Model") }
+    static var tabs: String { pick("탭", "Tabs") }
+    static var tools: String { pick("도구", "Tools") }
+    static var waitingSessions: String { pick("대기 중인 세션", "Waiting sessions") }
+    static var nextWaiting: String { pick("다음 세션", "Next session") }
+    static var openByNumber: String { pick("번호로 열기", "Open by number") }
+    static var focusLeft: String { pick("왼쪽 칸", "Slot on the left") }
+    static var focusRight: String { pick("오른쪽 칸", "Slot on the right") }
+    static var focusUp: String { pick("위 칸", "Slot above") }
+    static var focusDown: String { pick("아래 칸", "Slot below") }
+    static var pressNewKeys: String { pick("새 키를 누르세요 · Delete 해제", "Press the new keys · Delete clears") }
+    static var none: String { pick("없음", "None") }
+    static var restore: String { pick("기본값", "Defaults") }
+    static var restoreDetail: String { pick("단축키를 처음 상태로 되돌리기", "Put every shortcut back as it was") }
+    static var shortcutInvalid: String { pick("⌘, ⌥, ⌃ 중 하나를 함께 누르세요. ⌘1–9와 ⌥1–9는 바꿀 수 없습니다.", "Hold ⌘, ⌥ or ⌃ as well. ⌘1–9 and ⌥1–9 cannot be changed.") }
+
+    static var automations: String { pick("오토메이션", "Automations") }
+    static var longTerm: String { pick("장기", "Long-term") }
+    static var todo: String { pick("할 일", "Todos") }
     static let claude = "Claude"
     static let codex = "Codex"
     static let claudeCode = "Claude Code"
-    static let shell = "터미널"
-    static let newTodo = "할 일 추가"
-    static let editTodo = "할 일 고치기"
-    static let dueDay = "날짜"
-    static let dueHint = "12/24, 내일 · 없으면 비움"
-    static let dueInvalid = "날짜는 12/24나 내일처럼 적으세요."
-    static let todoFields = "프로젝트 · 날짜"
-    static let doing = "진행 중"
-    static let markDoing = "진행 중 표시"
-    static let toggleLongTerm = "장기로 보내기 / 빼기"
-    static let folder = "폴더"
-    static let otherFolder = "다른 폴더…"
-    static let slot = "들어갈 자리"
-    static let newTabSlot = "새 탭"
-    static let start = "시작"
-    static let change = "폴더 · 에이전트 변경"
-    static let pasteImage = "이미지 붙여넣기"
-    static let firstMessage = "첫 메시지 (비워 두면 바로 시작)"
-    static let todoHint = "할 일을 적으세요"
-    static let project = "프로젝트"
-    static let add = "추가"
-    static let projectChange = "프로젝트 변경"
-    static let move = "이동"
-    static let openSession = "세션 열기"
-    static let runNow = "지금 실행"
-    static let running = "실행 중"
-    static let newAutomation = "새 오토메이션"
-    static let editAutomation = "편집"
-    static let delete = "삭제"
-    static let deleteQuestion = "이 오토메이션을 지울까요?"
-    static let deleteDetail = "지난 실행 기록도 함께 지워집니다."
-    static let result = "결과"
-    static let schedule = "일정"
-    static let lastRun = "마지막 실행"
-    static let previousRuns = "이전 실행"
-    static let never = "아직 없음"
-    static let noAutomations = "오토메이션이 없습니다. N을 눌러 추가하세요."
-    static let group = "분류"
-    static let time = "시각"
-    static let days = "요일"
-    static let everyDay = "매일"
-    static let instruction = "할 일 설명"
-    static let instructionHint = "예: 앱스토어 심사 상태를 확인하고 바뀐 점만 알려줘"
-    static let timeInvalid = "시각은 09:00처럼 적으세요."
-    static let nameMissing = "이름과 할 일 설명을 적으세요."
-    static let weekdayNames = ["일", "월", "화", "수", "목", "금", "토"]
-    static let state = "현재 상태"
-    static let period = "기간"
-    static let lastActivity = "마지막 활동"
-    static let noLongTerm = "장기 세션이 없습니다. 세션에서 ⌘L을 누르면 이곳으로 옵니다."
-    static let sendBack = "탭으로 돌려보내기"
-    static let done = "완료"
-    static let startSession = "세션 시작"
-    static let scheduled = "예정"
-    static let today = "오늘"
-    static let tomorrow = "내일"
-    static let allDay = "종일"
-    static let noTodos = "할 일이 없습니다."
-    static let openInFinder = "Finder에서 보기"
-    static let noProject = "프로젝트 없음"
+    static var shell: String { pick("터미널", "Terminal") }
+    static var newTodo: String { pick("할 일 추가", "Add todo") }
+    static var editTodo: String { pick("할 일 고치기", "Edit todo") }
+    static var dueDay: String { pick("날짜", "Day") }
+    static var dueHint: String { pick("12/24, 내일 · 없으면 비움", "12/24, tomorrow · leave empty for none") }
+    static var dueInvalid: String { pick("날짜는 12/24나 내일처럼 적으세요.", "Write the day like 12/24 or tomorrow.") }
+    static var todoFields: String { pick("프로젝트 · 날짜", "project · day") }
+    static var doing: String { pick("진행 중", "In progress") }
+    static var markDoing: String { pick("진행 중 표시", "Mark in progress") }
+    static var toggleLongTerm: String { pick("장기로 보내기 / 빼기", "Move to long-term / back") }
+    static var folder: String { pick("폴더", "Folder") }
+    static var otherFolder: String { pick("다른 폴더…", "Other folder…") }
+    static var slot: String { pick("들어갈 자리", "Goes to") }
+    static var newTabSlot: String { pick("새 탭", "New tab") }
+    static var start: String { pick("시작", "Start") }
+    static var change: String { pick("폴더 · 에이전트 변경", "folder · agent") }
+    static var pasteImage: String { pick("이미지 붙여넣기", "Paste image") }
+    static var firstMessage: String { pick("첫 메시지 (비워 두면 바로 시작)", "First message (leave empty to start right away)") }
+    static var todoHint: String { pick("할 일을 적으세요", "Write the todo") }
+    static var project: String { pick("프로젝트", "Project") }
+    static var add: String { pick("추가", "Add") }
+    static var projectChange: String { pick("프로젝트 변경", "Change project") }
+    static var move: String { pick("이동", "Move") }
+    static var openSession: String { pick("세션 열기", "Open session") }
+    static var runNow: String { pick("지금 실행", "Run now") }
+    static var running: String { pick("실행 중", "Running") }
+    static var newAutomation: String { pick("새 오토메이션", "New automation") }
+    static var editAutomation: String { pick("편집", "Edit") }
+    static var delete: String { pick("삭제", "Delete") }
+    static var deleteQuestion: String { pick("이 오토메이션을 지울까요?", "Delete this automation?") }
+    static var deleteDetail: String { pick("지난 실행 기록도 함께 지워집니다.", "Its past runs are deleted too.") }
+    static var result: String { pick("결과", "Result") }
+    static var schedule: String { pick("일정", "Schedule") }
+    static var lastRun: String { pick("마지막 실행", "Last run") }
+    static var previousRuns: String { pick("이전 실행", "Earlier runs") }
+    static var never: String { pick("아직 없음", "Not yet") }
+    static var noAutomations: String { pick("오토메이션이 없습니다. N을 눌러 추가하세요.", "No automations yet. Press N to add one.") }
+    static var group: String { pick("분류", "Group") }
+    static var time: String { pick("시각", "Time") }
+    static var days: String { pick("요일", "Days") }
+    static var everyDay: String { pick("매일", "Every day") }
+    static var instruction: String { pick("할 일 설명", "What to do") }
+    static var instructionHint: String { pick("예: 앱스토어 심사 상태를 확인하고 바뀐 점만 알려줘", "Such as: check the App Store review status and tell me only what changed") }
+    static var timeInvalid: String { pick("시각은 09:00처럼 적으세요.", "Write the time like 09:00.") }
+    static var nameMissing: String { pick("이름과 할 일 설명을 적으세요.", "Write a name and what to do.") }
+    static var weekdayNames: [String] { Language.current == .korean ? ["일", "월", "화", "수", "목", "금", "토"] : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] }
+    static var state: String { pick("현재 상태", "Now") }
+    static var period: String { pick("기간", "Running for") }
+    static var lastActivity: String { pick("마지막 활동", "Last activity") }
+    static var noLongTerm: String { pick("장기 세션이 없습니다. 세션에서 ⌘L을 누르면 이곳으로 옵니다.", "No long-term sessions. Press ⌘L in a session to move it here.") }
+    static var sendBack: String { pick("탭으로 돌려보내기", "Send back to tab") }
+    static var done: String { pick("완료", "Done") }
+    static var startSession: String { pick("세션 시작", "Start session") }
+    static var scheduled: String { pick("예정", "Scheduled") }
+    static var language: String { pick("언어", "Language") }
+    static var languageDetail: String { pick("화면 언어 (바꾸면 Harbor가 다시 열립니다)", "Screen language (Harbor opens again)") }
+    static var now: String { pick("지금", "now") }
+    static var today: String { pick("오늘", "Today") }
+    static var tomorrow: String { pick("내일", "Tomorrow") }
+    static var allDay: String { pick("종일", "All day") }
+    static var noTodos: String { pick("할 일이 없습니다.", "Nothing to do.") }
+    static var openInFinder: String { pick("Finder에서 보기", "Show in Finder") }
+    static var noProject: String { pick("프로젝트 없음", "No project") }
 
-    static func window(_ window: UsageMeter.Window) -> String { window == .fiveHours ? "5시간" : "주간" }
+    static func window(_ window: UsageMeter.Window) -> String { window == .fiveHours ? pick("5시간", "5h") : pick("주간", "week") }
     static func automationCount(_ count: Int, running: Int) -> String {
-        running > 0 ? "오토메이션 \(count)개 · \(running)개 백그라운드 실행 중" : "오토메이션 \(count)개"
+        let total = pick("오토메이션 \(count)개", count == 1 ? "1 automation" : "\(count) automations")
+        return running > 0 ? total + pick(" · \(running)개 백그라운드 실행 중", " · \(running) running in the background") : total
     }
-    static func longTermCount(_ count: Int) -> String { "장기 세션 \(count)개" }
-    static func todoCount(_ count: Int) -> String { "할 일 \(count)개" }
-    static func slotNumber(_ number: Int) -> String { "\(number)번 칸" }
-    static func days(_ count: Int) -> String { "\(count + 1)일째" }
+    static func longTermCount(_ count: Int) -> String { pick("장기 세션 \(count)개", count == 1 ? "1 long-term session" : "\(count) long-term sessions") }
+    static func todoCount(_ count: Int) -> String { pick("할 일 \(count)개", count == 1 ? "1 todo" : "\(count) todos") }
+    static func slotNumber(_ number: Int) -> String { pick("\(number)번 칸", "Slot \(number)") }
+    static func days(_ count: Int) -> String { pick("\(count + 1)일째", "Day \(count + 1)") }
     static func duration(_ seconds: Double) -> String {
         let total = Int(seconds)
-        return total < 60 ? "\(total)초" : "\(total / 60)분 \(total % 60)초"
+        return total < 60 ? pick("\(total)초", "\(total)s") : pick("\(total / 60)분 \(total % 60)초", "\(total / 60)m \(total % 60)s")
     }
 
-    static func shortcutMoved(from title: String) -> String { "'\(title)'에서 쓰던 단축키를 옮겼습니다." }
+    static func shortcutMoved(from title: String) -> String { pick("'\(title)'에서 쓰던 단축키를 옮겼습니다.", "Moved the shortcut from '\(title)'.") }
 
     static func elapsed(since date: Date, now: Date) -> String {
         let minutes = Int(now.timeIntervalSince(date) / 60)
-        if minutes < 1 { return "방금" }
-        return minutes < 60 ? "\(minutes)분" : "\(minutes / 60)시간"
+        if minutes < 1 { return pick("방금", "just now") }
+        return minutes < 60 ? pick("\(minutes)분", "\(minutes)m") : pick("\(minutes / 60)시간", "\(minutes / 60)h")
     }
 }

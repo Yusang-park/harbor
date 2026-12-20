@@ -33,8 +33,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         Theme.registerFonts()
         Theme.load(from: engine.config)
-        store.load()
         settings.load()
+        Language.current = settings.language
+        store.load()
         store.sessionLimit = { [settings] in settings.sessionLimit }
         NSApp.mainMenu = MainMenu.build(target: self)
         buildWindow()
@@ -72,6 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         shortcuts.start(window: window)
         settings.onShortcutsChange = { [unowned self] in dictation.registerHotKey() }
         settings.onVoiceModelChange = { [unowned self] in dictation.applyKeepsLoaded() }
+        settings.onLanguageChange = { Relaunch.now() }
         dictation.start()
         automations.start()
         todos.load()

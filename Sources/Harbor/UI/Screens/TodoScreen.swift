@@ -138,7 +138,7 @@ struct TodoScreen: View {
                         .padding(.horizontal, 16).padding(.top, 10)
                     ForEach(entries) { entry in
                         HStack(spacing: 12) {
-                            Text(entry.time).foregroundStyle(Color.theme(\.dim)).frame(width: 44, alignment: .leading)
+                            Text(entry.time).foregroundStyle(Color.theme(\.dim)).lineLimit(1).frame(width: 64, alignment: .leading)
                             Text(entry.title).lineLimit(1)
                         }
                         .font(.mono(12)).padding(.horizontal, 16)

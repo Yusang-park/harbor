@@ -41,7 +41,7 @@ struct LongTermScreen: View {
                         let session = store.sessions[id]
                         let isWorking = store.statuses[id] == .working
                         ListRow(cells: [store.title(of: id), store.notes[id] ?? "", session?.longTermSince.map { Labels.daysSince($0, now: context.date) } ?? "",
-                                        isWorking ? "지금" : Labels.ago(session?.lastActive ?? session?.longTermSince, now: context.date)],
+                                        isWorking ? Labels.now : Labels.ago(session?.lastActive ?? session?.longTermSince, now: context.date)],
                                 widths: Self.widths, isSelected: model.selected == id, accent: isWorking ? \.green : \.muted) {
                             model.selectedID = id
                             model.onOpen(id)

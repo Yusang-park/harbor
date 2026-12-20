@@ -20,6 +20,15 @@ struct SettingsPanel: View {
             ScrollView {
                 HStack(alignment: .top, spacing: 100) {
                     VStack(spacing: 44) {
+                        SettingSection(title: Labels.language) {
+                            SettingRow(title: Labels.languageDetail) {
+                                HStack(spacing: 8) {
+                                    ForEach(Language.allCases, id: \.self) { language in
+                                        choice(language.title, settings.language == language) { settings.setLanguage(language) }
+                                    }
+                                }
+                            }
+                        }
                         SettingSection(title: Labels.translateAndRevise) {
                             SettingRow(title: Labels.model) {
                                 HStack(spacing: 8) { ForEach(AssistantModel.allCases, id: \.self, content: modelButton) }
