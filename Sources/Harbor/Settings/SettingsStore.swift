@@ -10,10 +10,13 @@ enum AssistantModel: String, Codable, CaseIterable {
 @MainActor
 final class SettingsStore: ObservableObject {
     private struct Entry: Codable { let action: ShortcutAction; let shortcut: Shortcut? }
-    private struct Saved: Codable { let assistantModel: AssistantModel; let shortcuts: [Entry]; let sessionLimit: Int? }
+    private struct Saved: Codable { let assistantModel: AssistantModel; let shortcuts: [Entry]; let sessionLimit: Int?; let submitsDictation: Bool? }
     static let sessionLimits = 1...(TabLayout.columnCount * 2)
 
     @Published private(set) var assistantModel = AssistantModel.sonnet
+    @Published private(set) var submitsDictation = true
+    /// Called after a shortcut changes.
+    var onShortcutsChange: () -> Void = {}
     @Published private(set) var sessionLimit = TabLayout.columnCount
     @Published private(set) var shortcuts = Dictionary(uniqueKeysWithValues: ShortcutAction.allCases.map { ($0, $0.standard) })
 
@@ -23,6 +26,7 @@ final class SettingsStore: ObservableObject {
             let saved = try JSONDecoder().decode(Saved.self, from: Data(contentsOf: Paths.settings))
             assistantModel = saved.assistantModel
             if let limit = saved.sessionLimit { sessionLimit = limit }
+            if let submits = saved.submitsDictation { submitsDictation = submits }
             for entry in saved.shortcuts { shortcuts[entry.action] = entry.shortcut }
         } catch { NSLog("Harbor could not read the settings: \(error)") }
     }
@@ -31,6 +35,11 @@ final class SettingsStore: ObservableObject {
 
     func choose(_ model: AssistantModel) {
         assistantModel = model
+        save()
+    }
+
+    func setSubmitsDictation(_ value: Bool) {
+        submitsDictation = value
         save()
     }
 
@@ -47,17 +56,19 @@ final class SettingsStore: ObservableObject {
         if let previous { shortcuts[previous] = nil }
         shortcuts[action] = shortcut
         save()
+        onShortcutsChange()
         return previous
     }
 
     func restoreShortcuts() {
         shortcuts = Dictionary(uniqueKeysWithValues: ShortcutAction.allCases.map { ($0, $0.standard) })
         save()
+        onShortcutsChange()
     }
 
     private func save() {
         let entries = ShortcutAction.allCases.map { Entry(action: $0, shortcut: shortcuts[$0]) }
-        do { try JSONEncoder().encode(Saved(assistantModel: assistantModel, shortcuts: entries, sessionLimit: sessionLimit)).write(to: Paths.settings, options: .atomic) }
+        do { try JSONEncoder().encode(Saved(assistantModel: assistantModel, shortcuts: entries, sessionLimit: sessionLimit, submitsDictation: submitsDictation)).write(to: Paths.settings, options: .atomic) }
         catch { NSLog("Harbor could not save the settings: \(error)") }
     }
 }

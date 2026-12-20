@@ -20,6 +20,7 @@ final class WorkspaceStore: ObservableObject {
     @Published private(set) var liveTitles: [String: String] = [:]
     @Published private(set) var waiting: [Waiting] = []
     @Published var voiceTargetID: String?
+    @Published var isTranscribing = false
     /// Sessions with an open menu, such as a permission question.
     private(set) var choosing: Set<String> = []
 

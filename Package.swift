@@ -12,7 +12,7 @@ let package = Package(
             dependencies: ["GhosttyKit", "HarborCore"],
             linkerSettings: [
                 .linkedLibrary("c++"), .linkedLibrary("sqlite3"),
-                .linkedFramework("AppKit"), .linkedFramework("Carbon"), .linkedFramework("CoreText"),
+                .linkedFramework("AppKit"), .linkedFramework("AVFoundation"), .linkedFramework("Carbon"), .linkedFramework("CoreText"),
                 .linkedFramework("IOSurface"), .linkedFramework("Metal"), .linkedFramework("MetalKit"),
                 .linkedFramework("QuartzCore"), .linkedFramework("UniformTypeIdentifiers"),
             ]

@@ -25,6 +25,15 @@ struct SettingsPanel: View {
                                 HStack(spacing: 8) { ForEach(AssistantModel.allCases, id: \.self, content: modelButton) }
                             }
                         }
+                        SettingSection(title: Labels.voice) {
+                            shortcutRow(.dictate)
+                            SettingRow(title: Labels.submitsDictation) {
+                                HStack(spacing: 8) {
+                                    choice(Labels.on, settings.submitsDictation) { settings.setSubmitsDictation(true) }
+                                    choice(Labels.off, !settings.submitsDictation) { settings.setSubmitsDictation(false) }
+                                }
+                            }
+                        }
                         section(Labels.sessions, Self.sessionActions)
                     }
                     VStack(spacing: 44) {
@@ -70,9 +79,12 @@ struct SettingsPanel: View {
     }
 
     private func modelButton(_ model: AssistantModel) -> some View {
-        let isChosen = settings.assistantModel == model
-        return Button { settings.choose(model) } label: {
-            Text(model.title).font(.mono(13)).padding(.horizontal, 12).padding(.vertical, 5)
+        choice(model.title, settings.assistantModel == model) { settings.choose(model) }
+    }
+
+    private func choice(_ title: String, _ isChosen: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.mono(13)).padding(.horizontal, 12).padding(.vertical, 5)
                 .background(isChosen ? Color.theme(\.raised) : .clear)
                 .border(isChosen ? Color.theme(\.accent) : Color.theme(\.line))
                 .contentShape(Rectangle())

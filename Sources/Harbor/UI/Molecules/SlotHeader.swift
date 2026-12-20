@@ -14,7 +14,7 @@ struct SlotHeader: View {
             Text(store.title(of: sessionID)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
             if isListening {
                 Image(systemName: "mic.fill")
-                Text(Labels.listening)
+                Text(store.isTranscribing ? Labels.transcribing : Labels.listening)
             }
         }
         .font(.mono(13))

@@ -12,6 +12,8 @@ enum Paths {
     static let tmuxConfig = resources.appending(path: "tmux.conf")
     static let ghosttyResources = resources.appending(path: "ghostty")
     static let theme = resources.appending(path: "theme.conf")
+    static let voicePython = support.appending(path: "voice/.venv/bin/python")
+    static let voiceScript = resources.appending(path: "voice/transcribe.py")
     static let fonts = resources.appending(path: "fonts")
     static let tmux = "/opt/homebrew/bin/tmux"
     static let handyLog = URL.libraryDirectory.appending(path: "Logs/com.pais.handy/handy.log")

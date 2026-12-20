@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var handy = HandyBridge(store: store)
     private let settings = SettingsStore()
     private lazy var assistants = AssistantPool(settings: settings)
+    private lazy var dictation = Dictation(store: store, settings: settings)
     private lazy var shortcuts = ShortcutCenter(settings: settings, store: store) { [unowned self] in perform($0) }
     private var window: NSWindow!
     private var overlayView: NSView?
@@ -36,7 +37,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.startPolling()
         handy.start()
         shortcuts.start(window: window)
+        settings.onShortcutsChange = { [unowned self] in dictation.registerHotKey() }
+        dictation.start()
     }
+
+    func applicationWillTerminate(_ notification: Notification) { dictation.stop() }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
     func applicationDidBecomeActive(_ notification: Notification) { engine.setFocused(true); store.refresh() }
@@ -97,6 +102,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .nextWaiting: store.openNextWaiting()
         case .settings: openSettings()
         case .translate: return translateSelection()
+        // Handled by a system-wide hot key.
+        case .dictate: return false
         }
         return true
     }
