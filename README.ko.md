@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/images/icon.png" width="128" alt="Harbor 아이콘: 다섯 개의 부두 중 하나에 불이 켜짐">
+
 # Harbor
 
 **Orca를 가볍게 다시 만든 네이티브 버전. Claude Code와 Codex 세션을 한꺼번에 여러 개 돌리는 macOS 터미널.**

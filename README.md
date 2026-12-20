@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/images/icon.png" width="128" alt="Harbor icon: five piers, one lit">
+
 # Harbor
 
 **A lightweight, native take on Orca: one macOS terminal for many Claude Code and Codex sessions at once.**
