@@ -8,12 +8,14 @@ struct WaitingItem: View {
     let now: Date
     let onOpen: () -> Void
 
+    private var kind: WaitingKind { WaitingKind(item) }
+
     var body: some View {
         Button(action: onOpen) {
             HStack(alignment: .top, spacing: 10) {
-                StatusDot(status: item.status).padding(.top, 5)
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack {
+                    HStack(spacing: 8) {
+                        Text(kind.title).font(.mono(11)).foregroundStyle(Color.theme(kind.color)).fixedSize()
                         Text(item.title).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                         if number <= 9 { KeyHint(keys: "⌥\(number)") }
                     }
@@ -26,8 +28,8 @@ struct WaitingItem: View {
             }
             .padding(.horizontal, 14)
             .frame(maxWidth: 460, maxHeight: .infinity)
-            .background(isFocused ? Color.theme(\.raised) : .clear)
-            .overlay(alignment: .leading) { Color.theme(\.line).frame(width: 1) }
+            .background(Color.theme(kind.color).opacity(isFocused ? 0.2 : 0.08))
+            .overlay(alignment: .leading) { Color.theme(kind.color).frame(width: 3) }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

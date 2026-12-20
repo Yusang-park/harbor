@@ -40,7 +40,7 @@ final class WorkspaceStore: ObservableObject {
     var onDismissAutomation: (String) -> Void = { _ in }
 
     var allWaiting: [Waiting] { waiting + automationWaiting }
-    static let automationPrefix = "automation:"
+    nonisolated static let automationPrefix = "automation:"
 
     /// How many sessions gather in a tab before the project gets another one.
     var sessionLimit = { TabLayout.columnCount }

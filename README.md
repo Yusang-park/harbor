@@ -57,7 +57,7 @@ The top row switches between four screens: Sessions `⌃1`, Automations `⌃2`, 
 
 ![A finished session opened as a panel above the tab](docs/images/en/waiting.png)
 
-Sessions that have finished or need an answer wait in a bar at the bottom, and a yellow dot marks a question from the agent. `⌘J` opens the next one and `⌥1`–`⌥9` open one by number. A waiting session opens in a panel above the current tab, where it can be answered, closed with `⌘W` or followed to its tab with `⌘Enter`.
+Sessions that have finished or need an answer wait in a bar at the bottom, marked by color: red needs an answer, green has finished and blue is an automation report. `⌘J` opens the next one and `⌥1`–`⌥9` open one by number. A waiting session opens in a panel above the current tab, where it can be answered, closed with `⌘W` or followed to its tab with `⌘Enter`.
 
 ## New session window
 

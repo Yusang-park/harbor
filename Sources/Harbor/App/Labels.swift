@@ -136,6 +136,8 @@ enum Labels {
     static var noLongTerm: String { pick("장기 세션이 없습니다. 세션에서 ⌘L을 누르면 이곳으로 옵니다.", "No long-term sessions. Press ⌘L in a session to move it here.") }
     static var sendBack: String { pick("탭으로 돌려보내기", "Send back to tab") }
     static var done: String { pick("완료", "Done") }
+    static var needsAnswer: String { pick("답변 필요", "Needs answer") }
+    static var report: String { pick("보고", "Report") }
     static var startSession: String { pick("세션 시작", "Start session") }
     static var scheduled: String { pick("예정", "Scheduled") }
     static var language: String { pick("언어", "Language") }
