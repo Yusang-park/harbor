@@ -5,19 +5,15 @@ import GhosttyKit
 @MainActor
 final class GhosttyEngine {
     let app: ghostty_app_t
-    let config: ghostty_config_t
+    private(set) var config: ghostty_config_t
     private let store: WorkspaceStore
     private static var shared: GhosttyEngine!
 
-    init(store: WorkspaceStore) {
+    init(store: WorkspaceStore, fontSize: Double?) {
         self.store = store
         setenv("GHOSTTY_RESOURCES_DIR", Paths.ghosttyResources.path, 1)
-        guard ghostty_init(UInt(CommandLine.argc), CommandLine.unsafeArgv) == GHOSTTY_SUCCESS,
-              let config = ghostty_config_new() else { fatalError("Ghostty failed to initialize") }
-        ghostty_config_load_default_files(config)
-        ghostty_config_load_recursive_files(config)
-        Paths.theme.path.withCString { ghostty_config_load_file(config, $0) }
-        ghostty_config_finalize(config)
+        guard ghostty_init(UInt(CommandLine.argc), CommandLine.unsafeArgv) == GHOSTTY_SUCCESS else { fatalError("Ghostty failed to initialize") }
+        let config = Self.makeConfig(fontSize: fontSize)
         self.config = config
 
         var runtime = ghostty_runtime_config_s(
@@ -46,6 +42,40 @@ final class GhosttyEngine {
     }
 
     func setFocused(_ focused: Bool) { ghostty_app_set_focus(app, focused) }
+
+    /// The person's Ghostty config, Harbor's theme on top, then the font size chosen in Harbor, if any.
+    private static func makeConfig(fontSize: Double?) -> ghostty_config_t {
+        guard let config = ghostty_config_new() else { fatalError("Ghostty failed to initialize") }
+        ghostty_config_load_default_files(config)
+        ghostty_config_load_recursive_files(config)
+        Paths.theme.path.withCString { ghostty_config_load_file(config, $0) }
+        if let fontSize {
+            do {
+                try "font-size = \(fontSize)\n".write(to: Paths.fontConfig, atomically: true, encoding: .utf8)
+                Paths.fontConfig.path.withCString { ghostty_config_load_file(config, $0) }
+            } catch { NSLog("Harbor could not write the font size: \(error)") }
+        }
+        ghostty_config_finalize(config)
+        return config
+    }
+
+    /// The font size in the person's own Ghostty config.
+    static func configuredFontSize() -> Double {
+        let config = makeConfig(fontSize: nil)
+        defer { ghostty_config_free(config) }
+        var size: Float = 0
+        _ = ghostty_config_get(config, &size, "font-size", UInt("font-size".utf8.count))
+        return Double(size)
+    }
+
+    /// Changes the font size of every terminal.
+    func setFontSize(_ size: Double?) {
+        let next = Self.makeConfig(fontSize: size)
+        ghostty_app_update_config(app, next)
+        let previous = config
+        config = next
+        ghostty_config_free(previous)
+    }
     private func tick() { ghostty_app_tick(app) }
 
     // MARK: Callbacks

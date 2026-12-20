@@ -5,8 +5,9 @@ import SwiftUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let store = WorkspaceStore()
-    private lazy var engine = GhosttyEngine(store: store)
-    private lazy var grid = SlotGrid(engine: engine, store: store)
+    private lazy var engine = GhosttyEngine(store: store, fontSize: settings.fontSize)
+    private let tabRow = TabRowState()
+    private lazy var grid = SlotGrid(engine: engine, store: store, row: tabRow)
     private lazy var handy = HandyBridge(store: store)
     private let settings = SettingsStore()
     private lazy var assistants = AssistantPool(settings: settings)
@@ -33,8 +34,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Theme.registerFonts()
-        Theme.load(from: engine.config)
         settings.load()
+        Theme.load(from: engine.config)
+        settings.ghosttyFontSize = GhosttyEngine.configuredFontSize()
+        settings.onFontSizeChange = { [unowned self] in engine.setFontSize(settings.fontSize) }
         Language.current = settings.language
         accounts.load()
         accounts.onChange = { [unowned self] in
@@ -95,7 +98,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func buildWindow() {
         let content = NSView()
-        let top = NSHostingView(rootView: TopBars(app: app, store: store, usage: usage, automations: automations, todos: todos, actions: self))
+        let top = NSHostingView(rootView: TopBars(app: app, store: store, usage: usage, automations: automations, todos: todos, row: tabRow, actions: self))
+        tabRow.view = top
         let screens = NSHostingView(rootView: ModeScreen(app: app, store: store, automations: automations, todos: todos,
                                                          automationModel: automationModel, longTermModel: longTermModel, todoModel: todoModel))
         screens.sizingOptions = []

@@ -11,6 +11,8 @@ enum Paths {
     static let tmuxConfig = resources.appending(path: "tmux.conf")
     static let ghosttyResources = resources.appending(path: "ghostty")
     static let theme = resources.appending(path: "theme.conf")
+    /// The terminal font size chosen in Harbor, laid over the Ghostty config.
+    static let fontConfig = support.appending(path: "font.conf")
     static let voicePython = support.appending(path: "voice/.venv/bin/python")
     static let voiceScript = resources.appending(path: "voice/transcribe.py")
     static let fonts = resources.appending(path: "fonts")

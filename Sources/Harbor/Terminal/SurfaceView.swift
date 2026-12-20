@@ -7,8 +7,6 @@ final class SurfaceView: NSView {
     let sessionID: String
     var onClose: (Bool) -> Void = { _ in }
     var onFocus: () -> Void = {}
-    /// Receives sessions dragged over this terminal, which only takes files and text itself.
-    weak var sessionDrop: NSDraggingDestination?
     /// A plain click landed on this word. It may be a file path.
     var onWordClick: (String) -> Void = { _ in }
     private(set) var surface: ghostty_surface_t?
@@ -24,7 +22,7 @@ final class SurfaceView: NSView {
     init(sessionID: String, frame: NSRect) {
         self.sessionID = sessionID
         super.init(frame: frame)
-        registerForDraggedTypes([.fileURL, .string, .harborSession])
+        registerForDraggedTypes([.fileURL, .string])
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
@@ -373,22 +371,11 @@ final class SurfaceView: NSView {
 
     // MARK: Drag and drop
 
-    private func isSession(_ sender: NSDraggingInfo) -> Bool { sender.draggingPasteboard.types?.contains(.harborSession) == true }
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { .copy }
 
-    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-        isSession(sender) ? sessionDrop?.draggingEntered?(sender) ?? [] : .copy
-    }
-
-    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
-        isSession(sender) ? sessionDrop?.draggingUpdated?(sender) ?? [] : .copy
-    }
-
-    override func draggingExited(_ sender: NSDraggingInfo?) {
-        if let sender, isSession(sender) { sessionDrop?.draggingExited?(sender) }
-    }
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { .copy }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        if isSession(sender) { return sessionDrop?.performDragOperation?(sender) ?? false }
         guard let surface else { return false }
         let board = sender.draggingPasteboard
         let text: String

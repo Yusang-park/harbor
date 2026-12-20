@@ -10,7 +10,8 @@ final class SlotView: NSView {
     private let handle = GrabHandle()
     private let outline = CALayer()
 
-    init(store: WorkspaceStore, sessionID: String, terminal: SurfaceView, actions: SessionActions?) {
+    init(store: WorkspaceStore, sessionID: String, terminal: SurfaceView, actions: SessionActions?,
+         onDrag: @escaping (NSEvent, NSImage) -> Void) {
         self.sessionID = sessionID
         self.terminal = terminal
         header = SlotHeaderHost(rootView: SlotHeader(store: store, sessionID: sessionID, onRename: {}, onClose: {}))
@@ -20,12 +21,12 @@ final class SlotView: NSView {
                                      onClose: { [weak actions] in actions?.close(sessionID) })
         header.onClick = { [weak self] in self?.focusTerminal() }
         header.onDoubleClick = { [weak actions] in actions?.rename(sessionID) }
-        let drag: (NSEvent, NSView) -> Void = { [weak self, weak store] event, view in
-            guard let self, let store else { return }
-            SessionDrag.begin(from: view, event: event, sessionID: sessionID, image: SlotSnapshot.image(of: self), store: store)
+        let drag: (NSEvent) -> Void = { [weak self] event in
+            guard let self else { return }
+            onDrag(event, SlotSnapshot.image(of: self))
         }
-        header.onDrag = { [weak header] event in header.map { drag(event, $0) } }
-        handle.onDrag = { [weak handle] event in handle.map { drag(event, $0) } }
+        header.onDrag = drag
+        handle.onDrag = drag
         handle.isHidden = true
         wantsLayer = true
         addSubview(header)

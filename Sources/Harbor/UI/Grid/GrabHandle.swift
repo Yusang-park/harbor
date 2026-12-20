@@ -34,7 +34,7 @@ final class GrabHandle: NSView {
     override func mouseDown(with event: NSEvent) { pressedAt = event.locationInWindow }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let start = pressedAt, hypot(event.locationInWindow.x - start.x, event.locationInWindow.y - start.y) > SessionDrag.threshold else { return }
+        guard let start = pressedAt, hypot(event.locationInWindow.x - start.x, event.locationInWindow.y - start.y) > WindowDrag.threshold else { return }
         pressedAt = nil
         onDrag(event)
     }

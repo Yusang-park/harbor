@@ -28,7 +28,6 @@ final class WorkspaceStore: ObservableObject {
     @Published private(set) var notes: [String: String] = [:]
     @Published var isTranscribing = false
     /// The session being dragged, so the tab row can show where it may go.
-    @Published var draggedSession: String?
     /// Sessions with an open menu, such as a permission question.
     private(set) var choosing: Set<String> = []
 

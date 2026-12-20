@@ -47,6 +47,8 @@ enum Labels {
     static var insert: String { pick("입력창에 넣기", "Put in the prompt") }
     static var assistantStopped: String { pick("Claude Code가 응답하지 않았습니다. 로그인 상태를 확인하세요.", "Claude Code did not answer. Check that it is signed in.") }
     static var home: String { pick("홈", "Home") }
+    static var terminal: String { pick("터미널", "Terminal") }
+    static var fontSize: String { pick("글자 크기", "Font size") }
     static var sessionLimit: String { pick("한 탭에 모을 세션 수", "Sessions a tab collects") }
     static var moveToTab: String { pick("탭으로 이동", "Move to tab") }
     static var voice: String { pick("음성 입력", "Dictation") }

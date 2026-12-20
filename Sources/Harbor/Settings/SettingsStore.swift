@@ -10,7 +10,7 @@ enum AssistantModel: String, Codable, CaseIterable {
 @MainActor
 final class SettingsStore: ObservableObject {
     private struct Entry: Codable { let action: ShortcutAction; let shortcut: Shortcut? }
-    private struct Saved: Codable { let assistantModel: AssistantModel; let shortcuts: [Entry]; let sessionLimit: Int?; let submitsDictation: Bool?; let keepsVoiceModel: Bool?; let language: Language? }
+    private struct Saved: Codable { let assistantModel: AssistantModel; let shortcuts: [Entry]; let sessionLimit: Int?; let submitsDictation: Bool?; let keepsVoiceModel: Bool?; let language: Language?; let fontSize: Double? }
     static let sessionLimits = 1...(TabLayout.columnCount * 2)
 
     @Published private(set) var assistantModel = AssistantModel.sonnet
@@ -22,6 +22,14 @@ final class SettingsStore: ObservableObject {
     /// Called after a shortcut changes.
     var onShortcutsChange: () -> Void = {}
     @Published private(set) var sessionLimit = TabLayout.columnCount
+    /// The terminal font size chosen in Harbor; without one, the Ghostty config's.
+    @Published private(set) var fontSize: Double?
+    static let fontSizes = 9.0...36.0
+    /// The font size in the person's Ghostty config.
+    var ghosttyFontSize = 0.0
+    /// The size terminals are drawn at.
+    var terminalFontSize: Double { fontSize ?? ghosttyFontSize }
+    var onFontSizeChange: () -> Void = {}
     @Published private(set) var shortcuts = Dictionary(uniqueKeysWithValues: ShortcutAction.allCases.map { ($0, $0.standard) })
 
     func load() {
@@ -33,6 +41,7 @@ final class SettingsStore: ObservableObject {
             if let submits = saved.submitsDictation { submitsDictation = submits }
             if let keeps = saved.keepsVoiceModel { keepsVoiceModel = keeps }
             if let chosen = saved.language { language = chosen }
+            fontSize = saved.fontSize
             for entry in saved.shortcuts { shortcuts[entry.action] = entry.shortcut }
         } catch { NSLog("Harbor could not read the settings: \(error)") }
     }
@@ -62,6 +71,13 @@ final class SettingsStore: ObservableObject {
         onLanguageChange()
     }
 
+    func setFontSize(_ size: Double) {
+        guard Self.fontSizes.contains(size) else { return }
+        fontSize = size
+        save()
+        onFontSizeChange()
+    }
+
     func limitSessions(to count: Int) {
         guard Self.sessionLimits.contains(count) else { return }
         sessionLimit = count
@@ -87,7 +103,7 @@ final class SettingsStore: ObservableObject {
 
     private func save() {
         let entries = ShortcutAction.allCases.map { Entry(action: $0, shortcut: shortcuts[$0]) }
-        do { try JSONEncoder().encode(Saved(assistantModel: assistantModel, shortcuts: entries, sessionLimit: sessionLimit, submitsDictation: submitsDictation, keepsVoiceModel: keepsVoiceModel, language: language)).write(to: Paths.settings, options: .atomic) }
+        do { try JSONEncoder().encode(Saved(assistantModel: assistantModel, shortcuts: entries, sessionLimit: sessionLimit, submitsDictation: submitsDictation, keepsVoiceModel: keepsVoiceModel, language: language, fontSize: fontSize)).write(to: Paths.settings, options: .atomic) }
         catch { NSLog("Harbor could not save the settings: \(error)") }
     }
 }

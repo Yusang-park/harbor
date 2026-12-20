@@ -22,6 +22,15 @@ struct SettingsPanel: View {
             ScrollView {
                 HStack(alignment: .top, spacing: 100) {
                     VStack(spacing: 44) {
+                        SettingSection(title: Labels.terminal) {
+                            SettingRow(title: Labels.fontSize) {
+                                HStack(spacing: 12) {
+                                    fontStep("−", by: -1)
+                                    Text("\(Int(settings.terminalFontSize))").frame(width: 24)
+                                    fontStep("+", by: 1)
+                                }
+                            }
+                        }
                         SettingSection(title: Labels.language) {
                             SettingRow(title: Labels.languageDetail) {
                                 HStack(spacing: 8) {
@@ -106,6 +115,12 @@ struct SettingsPanel: View {
     }
 
     private func fixedKeys(_ keys: String) -> some View { Text(keys).font(.mono(12)).foregroundStyle(Color.theme(\.dim)) }
+
+    private func fontStep(_ sign: String, by step: Double) -> some View {
+        Button { settings.setFontSize(settings.terminalFontSize + step) } label: { KeyCap(keys: sign).contentShape(Rectangle()) }
+            .buttonStyle(.plain)
+        .hoverable()
+    }
 
     private func stepButton(_ sign: String, by step: Int) -> some View {
         Button { settings.limitSessions(to: settings.sessionLimit + step) } label: { KeyCap(keys: sign).contentShape(Rectangle()) }

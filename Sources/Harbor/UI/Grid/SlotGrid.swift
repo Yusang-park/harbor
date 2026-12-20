@@ -8,10 +8,14 @@ import SwiftUI
 @MainActor
 final class SlotGrid: NSView {
     private static let attachedLimit = TabLayout.columnCount * 2
-    /// The share of a terminal's height, at its top and at its bottom, where a drop shares the column.
+    /// The share of a terminal's height, at its bottom, where a drop shares the column.
     private static let splitBand: CGFloat = 0.3
+    /// Width of the bar marking a drop beside a session.
+    private static let barWidth: CGFloat = 6
+    typealias Target = (id: String, edge: TabLayout.Edge, frame: NSRect)
     private let engine: GhosttyEngine
     private let store: WorkspaceStore
+    private let row: TabRowState
     /// Most recently shown last.
     private var attached: [SlotView] = []
     private var empties: [NSHostingView<EmptySlot>] = []
@@ -23,15 +27,15 @@ final class SlotGrid: NSView {
     var onEmptyClick: () -> Void = {}
     weak var actions: SessionActions?
 
-    init(engine: GhosttyEngine, store: WorkspaceStore) {
+    init(engine: GhosttyEngine, store: WorkspaceStore, row: TabRowState) {
         self.engine = engine
         self.store = store
+        self.row = row
         super.init(frame: .zero)
         // Without this, the background would also be painted over the rows above.
         clipsToBounds = true
-        registerForDraggedTypes([.harborSession])
         dropMarker.wantsLayer = true
-        dropMarker.layer!.backgroundColor = Theme.current.blue.withAlphaComponent(0.3).cgColor
+        dropMarker.layer!.backgroundColor = Theme.current.blue.withAlphaComponent(0.35).cgColor
         dropMarker.isHidden = true
         voiceObserver = store.$voiceTargetID.sink { [weak self] target in
             self?.attached.forEach { $0.isListening = $0.sessionID == target }
@@ -130,56 +134,34 @@ final class SlotGrid: NSView {
 
     // MARK: Dropping a session
 
-    /// The session under the pointer and where beside it the dragged one goes. Over the title row and the
-    /// middle of the terminal, the left or right half decides the order; only the top or bottom of the
-    /// terminal shares the column. Handles sit at the top, so a drag across stays a change of order.
-    private func dropTarget(at windowPoint: NSPoint, dragging dragged: String) -> (id: String, edge: TabLayout.Edge, frame: NSRect)? {
+    /// The session under the pointer and where beside it the dragged one goes. The left or right half
+    /// changes the order; only the bottom of the terminal shares its column. Handles sit at the top, so a
+    /// drag across never cuts a session by accident. A drop that would change nothing has no target.
+    func dropTarget(at windowPoint: NSPoint, dragging dragged: String) -> Target? {
         let point = convert(windowPoint, from: nil)
         guard let (id, frame) = sessionFrames().first(where: { $0.frame.contains(point) }), id != dragged else { return nil }
         let terminalTop = frame.minY + SlotView.headerHeight
         let y = (point.y - terminalTop) / max(frame.maxY - terminalTop, 1)
-        let edge: TabLayout.Edge
-        if point.y > terminalTop, y < Self.splitBand { edge = .top }
-        else if y > 1 - Self.splitBand { edge = .bottom }
-        else { edge = point.x < frame.midX ? .left : .right }
+        let edge: TabLayout.Edge = y > 1 - Self.splitBand ? .bottom : point.x < frame.midX ? .left : .right
+        var layout = store.selectedTab.layout
+        guard layout.move(dragged, beside: id, at: edge), layout != store.selectedTab.layout else { return nil }
         return (id, edge, frame)
     }
 
-    /// Half of the target slot, on the side the session will go.
-    private func showDropMarker(_ target: (id: String, edge: TabLayout.Edge, frame: NSRect)?) {
+    /// A bar on the side of the target the session goes to, or the lower half when it shares the column.
+    func showDropMarker(_ target: Target?) {
         if dropMarker.superview == nil { addSubview(dropMarker, positioned: .above, relativeTo: nil) }
         guard let target else { return dropMarker.isHidden = true }
-        let frame = target.frame
+        let frame = target.frame, bar = Self.barWidth
         switch target.edge {
-        case .left: dropMarker.frame = NSRect(x: frame.minX, y: frame.minY, width: frame.width / 2, height: frame.height)
-        case .right: dropMarker.frame = NSRect(x: frame.midX, y: frame.minY, width: frame.width / 2, height: frame.height)
+        case .left: dropMarker.frame = NSRect(x: max(frame.minX - bar / 2, 0), y: frame.minY, width: bar, height: frame.height)
+        case .right: dropMarker.frame = NSRect(x: min(frame.maxX - bar / 2, bounds.width - bar), y: frame.minY, width: bar, height: frame.height)
         case .top: dropMarker.frame = NSRect(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height / 2)
         case .bottom: dropMarker.frame = NSRect(x: frame.minX, y: frame.midY, width: frame.width, height: frame.height / 2)
         }
+        dropMarker.layer!.backgroundColor = Theme.current.blue.withAlphaComponent(target.edge == .bottom ? 0.35 : 1).cgColor
         dropMarker.isHidden = false
     }
-
-    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { draggingUpdated(sender) }
-
-    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
-        guard let dragged = DragPayload.sessionID(on: sender.draggingPasteboard) else { return [] }
-        let target = dropTarget(at: sender.draggingLocation, dragging: dragged)
-        showDropMarker(target)
-        return target == nil ? [] : .move
-    }
-
-    override func draggingExited(_ sender: NSDraggingInfo?) { showDropMarker(nil) }
-
-    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        // A drop over a terminal reaches here through it, and AppKit then ends the drag there, not here.
-        defer { showDropMarker(nil) }
-        guard let dragged = DragPayload.sessionID(on: sender.draggingPasteboard),
-              let target = dropTarget(at: sender.draggingLocation, dragging: dragged) else { return false }
-        AfterDrag.run { [store] in _ = store.move(dragged, beside: target.id, at: target.edge) }
-        return true
-    }
-
-    override func concludeDragOperation(_ sender: NSDraggingInfo?) { showDropMarker(nil) }
 
     override func draw(_ dirtyRect: NSRect) {
         Theme.current.background.setFill()
@@ -199,8 +181,10 @@ final class SlotGrid: NSView {
         let session = store.sessions[id]!
         Tmux.ensure(session)
         let terminal = SurfaceView(sessionID: id, frame: .zero)
-        terminal.sessionDrop = self
-        let slot = SlotView(store: store, sessionID: id, terminal: terminal, actions: actions)
+        let slot = SlotView(store: store, sessionID: id, terminal: terminal, actions: actions) { [weak self] event, image in
+            guard let self else { return }
+            WindowDrag.session(id, image: image, from: event, grid: self, row: self.row, store: self.store)
+        }
         addSubview(slot)
         attached.append(slot)
         slot.isListening = store.voiceTargetID == id
