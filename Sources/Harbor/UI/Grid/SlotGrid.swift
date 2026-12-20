@@ -8,6 +8,8 @@ import SwiftUI
 @MainActor
 final class SlotGrid: NSView {
     private static let attachedLimit = TabLayout.columnCount * 2
+    /// The share of a terminal's height, at its top and at its bottom, where a drop shares the column.
+    private static let splitBand: CGFloat = 0.3
     private let engine: GhosttyEngine
     private let store: WorkspaceStore
     /// Most recently shown last.
@@ -128,13 +130,18 @@ final class SlotGrid: NSView {
 
     // MARK: Dropping a session
 
-    /// The session under the pointer and the edge of its slot the pointer is nearest to, as in Ghostty.
+    /// The session under the pointer and where beside it the dragged one goes. Over the title row and the
+    /// middle of the terminal, the left or right half decides the order; only the top or bottom of the
+    /// terminal shares the column. Handles sit at the top, so a drag across stays a change of order.
     private func dropTarget(at windowPoint: NSPoint, dragging dragged: String) -> (id: String, edge: TabLayout.Edge, frame: NSRect)? {
         let point = convert(windowPoint, from: nil)
         guard let (id, frame) = sessionFrames().first(where: { $0.frame.contains(point) }), id != dragged else { return nil }
-        let x = (point.x - frame.minX) / frame.width, y = (point.y - frame.minY) / frame.height
-        let distances: [(TabLayout.Edge, CGFloat)] = [(.left, x), (.right, 1 - x), (.top, y), (.bottom, 1 - y)]
-        let edge = distances.min { $0.1 < $1.1 }!.0
+        let terminalTop = frame.minY + SlotView.headerHeight
+        let y = (point.y - terminalTop) / max(frame.maxY - terminalTop, 1)
+        let edge: TabLayout.Edge
+        if point.y > terminalTop, y < Self.splitBand { edge = .top }
+        else if y > 1 - Self.splitBand { edge = .bottom }
+        else { edge = point.x < frame.midX ? .left : .right }
         return (id, edge, frame)
     }
 
