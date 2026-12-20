@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/icon.png" width="128" alt="Harbor icon: five piers, one lit">
+<img src="docs/images/icon.png" width="128" alt="Harbor icon: a paper boat">
 
 # Harbor
 

@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/icon.png" width="128" alt="Harbor 아이콘: 다섯 개의 부두 중 하나에 불이 켜짐">
+<img src="docs/images/icon.png" width="128" alt="Harbor 아이콘: 종이배">
 
 # Harbor
 
