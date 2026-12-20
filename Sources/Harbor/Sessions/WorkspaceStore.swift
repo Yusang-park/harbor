@@ -27,6 +27,8 @@ final class WorkspaceStore: ObservableObject {
     /// The last line an agent wrote, for the long-term screen.
     @Published private(set) var notes: [String: String] = [:]
     @Published var isTranscribing = false
+    /// The session being dragged, so the tab row can show where it may go.
+    @Published var draggedSession: String?
     /// Sessions with an open menu, such as a permission question.
     private(set) var choosing: Set<String> = []
 
@@ -213,25 +215,13 @@ final class WorkspaceStore: ObservableObject {
         move(id, to: tab.id)
     }
 
-    /// Two sessions of the same tab trade places by hand.
-    func swap(_ id: String, with other: String) {
-        guard id != other, let index = tabs.firstIndex(where: { $0.layout.sessions.contains(id) && $0.layout.sessions.contains(other) }) else {
-            return
-        }
-        tabs[index].layout.swap(id, other)
+    /// Dropped on an edge of another session's slot in the same tab, as in Ghostty.
+    func move(_ id: String, beside target: String, at edge: TabLayout.Edge) -> Bool {
+        guard let index = tabs.firstIndex(where: { $0.layout.sessions.contains(id) && $0.layout.sessions.contains(target) }),
+              tabs[index].layout.move(id, beside: target, at: edge) else { return false }
         sessions[id]!.isPlaced = true
-        sessions[other]!.isPlaced = true
         changed()
-    }
-
-    /// Dropped on an empty slot of the shown tab: the session takes the first free slot there.
-    func moveToFreeSlot(_ id: String) {
-        guard !selectedTab.layout.sessions.contains(id) else {
-            sessions[id]!.isPlaced = true
-            tabs[selectedIndex].layout.moveToEnd(id)
-            return changed()
-        }
-        place(id, in: selectedTabID)
+        return true
     }
 
     /// A tab dragged onto another takes its place; the tabs between move over by one.

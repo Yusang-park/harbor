@@ -17,7 +17,6 @@ final class SlotGrid: NSView {
     private var focusObserver: AnyCancellable?
     /// Shows where a dragged session will land.
     private let dropMarker = NSView()
-    private var dropTarget: Int?
     var onWordClick: (String, String) -> Void = { _, _ in }
     var onEmptyClick: () -> Void = {}
     weak var actions: SessionActions?
@@ -30,9 +29,7 @@ final class SlotGrid: NSView {
         clipsToBounds = true
         registerForDraggedTypes([.harborSession])
         dropMarker.wantsLayer = true
-        dropMarker.layer!.backgroundColor = Theme.current.blue.withAlphaComponent(0.18).cgColor
-        dropMarker.layer!.borderColor = Theme.current.blue.cgColor
-        dropMarker.layer!.borderWidth = 2
+        dropMarker.layer!.backgroundColor = Theme.current.blue.withAlphaComponent(0.3).cgColor
         dropMarker.isHidden = true
         voiceObserver = store.$voiceTargetID.sink { [weak self] target in
             self?.attached.forEach { $0.isListening = $0.sessionID == target }
@@ -57,7 +54,8 @@ final class SlotGrid: NSView {
         while attached.count > Self.attachedLimit, let oldest = attached.first, !visible.contains(oldest.sessionID) {
             detach(oldest.sessionID)
         }
-        let free = store.selectedTab.layout.slots.count - visible.count
+        // A tab without sessions shows one empty slot; sessions share the whole width otherwise.
+        let free = visible.isEmpty ? 1 : 0
         while empties.count > free { empties.removeLast().removeFromSuperview() }
         while empties.count < free {
             let view = NSHostingView(rootView: EmptySlot(onAdd: { [weak self] in self?.onEmptyClick() }))
@@ -106,30 +104,51 @@ final class SlotGrid: NSView {
 
     private func arrange() {
         guard !bounds.isEmpty, window != nil else { return }
-        let layout = store.selectedTab.layout
-        let ids = layout.sessions
-        for (index, slot) in layout.slots.enumerated() {
-            let frame = frame(of: slot)
-            if index < ids.count { attached.first { $0.sessionID == ids[index] }?.frame = frame }
-            else if index - ids.count < empties.count { empties[index - ids.count].frame = frame }
+        for (id, frame) in sessionFrames() { attached.first { $0.sessionID == id }?.frame = frame }
+        empties.first?.frame = bounds
+    }
+
+    /// Columns share the width equally and a cut column's two sessions share its height.
+    private func sessionFrames() -> [(id: String, frame: NSRect)] {
+        let columns = store.selectedTab.layout.columns
+        let count = CGFloat(columns.count)
+        return columns.enumerated().flatMap { column, ids in
+            let left = (bounds.width * CGFloat(column) / count).rounded()
+            let right = (bounds.width * CGFloat(column + 1) / count).rounded()
+            // One point on the right of every column but the last is left for the divider.
+            let width = right - left - (column + 1 < columns.count ? 1 : 0)
+            return ids.enumerated().map { row, id in
+                let top = (bounds.height * CGFloat(row) / CGFloat(ids.count)).rounded()
+                let bottom = (bounds.height * CGFloat(row + 1) / CGFloat(ids.count)).rounded()
+                let divider: CGFloat = row > 0 ? 1 : 0
+                return (id, NSRect(x: left, y: top + divider, width: width, height: bottom - top - divider))
+            }
         }
     }
 
     // MARK: Dropping a session
 
-    /// The slot under the pointer, by its place in the layout.
-    private func slotIndex(at windowPoint: NSPoint) -> Int? {
+    /// The session under the pointer and the edge of its slot the pointer is nearest to, as in Ghostty.
+    private func dropTarget(at windowPoint: NSPoint, dragging dragged: String) -> (id: String, edge: TabLayout.Edge, frame: NSRect)? {
         let point = convert(windowPoint, from: nil)
-        return store.selectedTab.layout.slots.firstIndex { frame(of: $0).contains(point) }
+        guard let (id, frame) = sessionFrames().first(where: { $0.frame.contains(point) }), id != dragged else { return nil }
+        let x = (point.x - frame.minX) / frame.width, y = (point.y - frame.minY) / frame.height
+        let distances: [(TabLayout.Edge, CGFloat)] = [(.left, x), (.right, 1 - x), (.top, y), (.bottom, 1 - y)]
+        let edge = distances.min { $0.1 < $1.1 }!.0
+        return (id, edge, frame)
     }
 
-    private func showDropMarker(at index: Int?) {
-        guard index != dropTarget else { return }
-        dropTarget = index
+    /// Half of the target slot, on the side the session will go.
+    private func showDropMarker(_ target: (id: String, edge: TabLayout.Edge, frame: NSRect)?) {
         if dropMarker.superview == nil { addSubview(dropMarker, positioned: .above, relativeTo: nil) }
-        let slots = store.selectedTab.layout.slots
-        guard let index, index < slots.count else { return dropMarker.isHidden = true }
-        dropMarker.frame = frame(of: slots[index])
+        guard let target else { return dropMarker.isHidden = true }
+        let frame = target.frame
+        switch target.edge {
+        case .left: dropMarker.frame = NSRect(x: frame.minX, y: frame.minY, width: frame.width / 2, height: frame.height)
+        case .right: dropMarker.frame = NSRect(x: frame.midX, y: frame.minY, width: frame.width / 2, height: frame.height)
+        case .top: dropMarker.frame = NSRect(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height / 2)
+        case .bottom: dropMarker.frame = NSRect(x: frame.minX, y: frame.midY, width: frame.width, height: frame.height / 2)
+        }
         dropMarker.isHidden = false
     }
 
@@ -137,45 +156,30 @@ final class SlotGrid: NSView {
 
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
         guard let dragged = DragPayload.sessionID(on: sender.draggingPasteboard) else { return [] }
-        let index = slotIndex(at: sender.draggingLocation)
-        let ids = store.selectedTab.layout.sessions
-        // Its own slot, or the free slot it would only move to when it is already last, changes nothing.
-        let changesNothing = index.map { $0 < ids.count ? ids[$0] == dragged : ids.last == dragged } ?? true
-        showDropMarker(at: changesNothing ? nil : index)
-        return changesNothing ? [] : .move
+        let target = dropTarget(at: sender.draggingLocation, dragging: dragged)
+        showDropMarker(target)
+        return target == nil ? [] : .move
     }
 
-    override func draggingExited(_ sender: NSDraggingInfo?) { showDropMarker(at: nil) }
+    override func draggingExited(_ sender: NSDraggingInfo?) { showDropMarker(nil) }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        guard let dragged = DragPayload.sessionID(on: sender.draggingPasteboard), let index = dropTarget else { return false }
-        let ids = store.selectedTab.layout.sessions
-        if index < ids.count { store.swap(dragged, with: ids[index]) } else { store.moveToFreeSlot(dragged) }
         // A drop over a terminal reaches here through it, and AppKit then ends the drag there, not here.
-        showDropMarker(at: nil)
-        return true
+        defer { showDropMarker(nil) }
+        guard let dragged = DragPayload.sessionID(on: sender.draggingPasteboard),
+              let target = dropTarget(at: sender.draggingLocation, dragging: dragged) else { return false }
+        return store.move(dragged, beside: target.id, at: target.edge)
     }
 
-    override func concludeDragOperation(_ sender: NSDraggingInfo?) { showDropMarker(at: nil) }
-
-    private func frame(of slot: TabLayout.Slot) -> NSRect {
-        let left = (bounds.width * CGFloat(slot.column) / CGFloat(TabLayout.columnCount)).rounded()
-        let right = (bounds.width * CGFloat(slot.column + 1) / CGFloat(TabLayout.columnCount)).rounded()
-        let top = (bounds.height * CGFloat(slot.row) / CGFloat(slot.rows)).rounded()
-        let bottom = (bounds.height * CGFloat(slot.row + 1) / CGFloat(slot.rows)).rounded()
-        // One point on the right and above lower halves is left for the divider.
-        let divider: CGFloat = slot.row > 0 ? 1 : 0
-        return NSRect(x: left, y: top + divider, width: right - left - 1, height: bottom - top - divider)
-    }
+    override func concludeDragOperation(_ sender: NSDraggingInfo?) { showDropMarker(nil) }
 
     override func draw(_ dirtyRect: NSRect) {
         Theme.current.background.setFill()
         dirtyRect.fill()
         Theme.current.line.setFill()
-        for slot in store.selectedTab.layout.slots {
-            let frame = frame(of: slot)
-            NSRect(x: frame.maxX, y: 0, width: 1, height: bounds.height).fill()
-            if slot.row > 0 { NSRect(x: frame.minX, y: frame.minY - 1, width: frame.width, height: 1).fill() }
+        for (_, frame) in sessionFrames() {
+            if frame.maxX < bounds.maxX { NSRect(x: frame.maxX, y: 0, width: 1, height: bounds.height).fill() }
+            if frame.minY > 0 { NSRect(x: frame.minX, y: frame.minY - 1, width: frame.width, height: 1).fill() }
         }
     }
 

@@ -41,17 +41,65 @@ public struct TabLayout: Codable, Equatable {
         return true
     }
 
-    /// Two sessions trade places.
-    public mutating func swap(_ first: String, _ second: String) {
-        guard let a = sessions.firstIndex(of: first), let b = sessions.firstIndex(of: second) else { return }
-        sessions.swapAt(a, b)
+    public enum Edge: Equatable { case left, right, top, bottom }
+
+    /// Sessions grouped by column, left to right; a cut column holds two.
+    public var columns: [[String]] {
+        var result: [[String]] = []
+        for (slot, session) in zip(slots, sessions) {
+            if slot.row == 1, !result.isEmpty { result[result.count - 1].append(session) } else { result.append([session]) }
+        }
+        return result
     }
 
-    /// The session goes to the first free slot after the others.
-    public mutating func moveToEnd(_ session: String) {
-        guard sessions.contains(session) else { return }
-        remove(session)
-        append(session)
+    public init(columns: [[String]]) {
+        sessions = columns.flatMap { $0 }
+        splits = (0..<Self.columnCount).map { $0 < columns.count && columns[$0].count == 2 }
+    }
+
+    /// Moves a session next to another, as dropping it on that edge of the other's slot does:
+    /// left or right makes it a column of its own beside the target's column, top or bottom
+    /// shares the target's column with it. Returns false when there is no room.
+    @discardableResult
+    public mutating func move(_ session: String, beside target: String, at edge: Edge) -> Bool {
+        guard session != target, sessions.contains(session), sessions.contains(target) else { return false }
+        var columns = columns.map { $0.filter { $0 != session } }.filter { !$0.isEmpty }
+        let index = columns.firstIndex { $0.contains(target) }!
+        switch edge {
+        case .left: columns.insert([session], at: index)
+        case .right: columns.insert([session], at: index + 1)
+        case .top, .bottom:
+            // A column holds two; the target's former partner gets a column of its own after it.
+            let partner = columns[index].first { $0 != target }
+            columns[index] = edge == .top ? [session, target] : [target, session]
+            if let partner { columns.insert([partner], at: index + 1) }
+        }
+        guard let fitted = Self.fit(columns) else { return false }
+        self = TabLayout(columns: fitted)
+        return true
+    }
+
+    /// Moves a session into a column of its own after the others.
+    @discardableResult
+    public mutating func moveToNewColumn(_ session: String) -> Bool {
+        guard sessions.contains(session) else { return false }
+        var columns = columns.map { $0.filter { $0 != session } }.filter { !$0.isEmpty }
+        columns.append([session])
+        guard let fitted = Self.fit(columns) else { return false }
+        self = TabLayout(columns: fitted)
+        return true
+    }
+
+    /// With more columns than fit, the last two single sessions share a column, from the right.
+    private static func fit(_ columns: [[String]]) -> [[String]]? {
+        var columns = columns
+        while columns.count > columnCount {
+            guard let last = columns.lastIndex(where: { $0.count == 1 }),
+                  let previous = columns[..<last].lastIndex(where: { $0.count == 1 }) else { return nil }
+            let moved = columns.remove(at: last)
+            columns[previous] += moved
+        }
+        return columns
     }
 
     /// Cuts the session's column in half and puts the new session in the lower half.

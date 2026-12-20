@@ -16,6 +16,8 @@ struct TopBars: View {
     @ObservedObject var automations: AutomationStore
     @ObservedObject var todos: TodoStore
     unowned let actions: SessionActions
+    /// The tab, or the new tab place (an empty id), a dragged session is over.
+    @State private var dropTab: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -39,7 +41,12 @@ struct TopBars: View {
         .background(Color.theme(\.background))
     }
 
+    private func target(_ id: String, _ isTargeted: Bool) {
+        if isTargeted { dropTab = id } else if dropTab == id { dropTab = nil }
+    }
+
     private func drop(_ items: [String], on tabID: String?) -> Bool {
+        dropTab = nil
         guard let item = items.first else { return false }
         if let session = DragPayload.sessionID(in: item) {
             guard store.tabs.first(where: { $0.id == tabID })?.layout.sessions.contains(session) != true else { return false }
@@ -57,15 +64,23 @@ struct TopBars: View {
             HStack(spacing: 0) {
                 ForEach(Array(store.tabs.enumerated()), id: \.element.id) { index, tab in
                     TabItem(title: store.title(of: tab), status: store.status(of: tab), number: index + 1,
-                            isSelected: tab.id == store.selectedTabID) { store.selectTab(tab.id) }
+                            isSelected: tab.id == store.selectedTabID, isDropTarget: dropTab == tab.id) { store.selectTab(tab.id) }
                         .simultaneousGesture(TapGesture(count: 2).onEnded { actions.renameTab(tab) })
                         .draggable(DragPayload.tab(tab.id)) { DragLabel(title: store.title(of: tab)) }
-                        .dropDestination(for: String.self) { items, _ in drop(items, on: tab.id) }
+                        .dropDestination(for: String.self) { items, _ in drop(items, on: tab.id) } isTargeted: { target(tab.id, $0) }
                         .contextMenu { Button(Labels.renameTab) { actions.renameTab(tab) } }
                 }
-                // A session dropped beside the tabs gets a tab of its own.
-                Color.clear.contentShape(Rectangle())
-                    .dropDestination(for: String.self) { items, _ in drop(items, on: nil) }
+                // While a session is dragged, the rest of the row takes it into a tab of its own.
+                ZStack(alignment: .leading) {
+                    Color.clear
+                    if store.draggedSession != nil {
+                        Text("+ \(Labels.newTab)").padding(.horizontal, 14).frame(maxHeight: .infinity)
+                            .foregroundStyle(Color.theme(dropTab == "" ? \.text : \.muted))
+                            .background(dropTab == "" ? Color.theme(\.blue).opacity(0.3) : .clear)
+                    }
+                }
+                .contentShape(Rectangle())
+                .dropDestination(for: String.self) { items, _ in drop(items, on: nil) } isTargeted: { target("", $0) }
             }
         case .automations:
             HintBar(title: Labels.automationCount(automations.automations.count, running: automations.running.count),

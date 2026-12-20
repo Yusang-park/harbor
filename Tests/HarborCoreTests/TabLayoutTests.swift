@@ -57,18 +57,41 @@ final class TabLayoutTests: XCTestCase {
         XCTAssertNil(layout.neighbor(of: "a", .left))
     }
 
-    func testSwapTradesPlacesAndKeepsColumns() {
+    func testDroppingOnTheLeftMakesAColumnBeforeTheTarget() {
         var layout = TabLayout(sessions: ["a", "b", "c"])
-        layout.swap("a", "c")
-        XCTAssertEqual(layout.sessions, ["c", "b", "a"])
-        XCTAssertEqual(layout.splits, [false, false, false, false, false])
+        XCTAssertTrue(layout.move("c", beside: "a", at: .left))
+        XCTAssertEqual(layout.columns, [["c"], ["a"], ["b"]])
     }
 
-    func testMoveToEndTakesTheFirstFreeSlot() {
+    func testDroppingOnTheRightMakesAColumnAfterTheTarget() {
         var layout = TabLayout(sessions: ["a", "b", "c"])
-        layout.moveToEnd("a")
-        XCTAssertEqual(layout.sessions, ["b", "c", "a"])
-        layout.moveToEnd("missing")
-        XCTAssertEqual(layout.sessions, ["b", "c", "a"])
+        XCTAssertTrue(layout.move("a", beside: "b", at: .right))
+        XCTAssertEqual(layout.columns, [["b"], ["a"], ["c"]])
+    }
+
+    func testDroppingOnTheBottomSharesTheTargetsColumn() {
+        var layout = TabLayout(sessions: ["a", "b", "c"])
+        XCTAssertTrue(layout.move("c", beside: "a", at: .bottom))
+        XCTAssertEqual(layout.columns, [["a", "c"], ["b"]])
+        XCTAssertEqual(layout.splits, [true, false, false, false, false])
+    }
+
+    func testDroppingOnTheTopOfACutColumnMovesTheOtherHalfOut() {
+        var layout = TabLayout(columns: [["a", "b"], ["c"]])
+        XCTAssertTrue(layout.move("c", beside: "b", at: .top))
+        XCTAssertEqual(layout.columns, [["c", "b"], ["a"]])
+    }
+
+    func testAFullRowOfColumnsCutsTheLastSingleOnes() {
+        var layout = TabLayout(sessions: ["a", "b", "c", "d", "e"])
+        layout.split("a", adding: "f")
+        XCTAssertTrue(layout.move("f", beside: "c", at: .right))
+        XCTAssertEqual(layout.columns, [["a"], ["b"], ["c"], ["f"], ["d", "e"]])
+    }
+
+    func testMoveToNewColumnPutsTheSessionLast() {
+        var layout = TabLayout(columns: [["a", "b"], ["c"]])
+        XCTAssertTrue(layout.moveToNewColumn("a"))
+        XCTAssertEqual(layout.columns, [["b"], ["c"], ["a"]])
     }
 }

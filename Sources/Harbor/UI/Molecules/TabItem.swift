@@ -6,6 +6,7 @@ struct TabItem: View {
     let status: SessionStatus
     let number: Int
     let isSelected: Bool
+    let isDropTarget: Bool
     let onSelect: () -> Void
 
     var body: some View {
@@ -16,7 +17,7 @@ struct TabItem: View {
         }
         .padding(.horizontal, 14)
         .frame(maxWidth: 300, maxHeight: .infinity)
-        .background(isSelected ? Color.theme(\.raised) : .clear)
+        .background(isDropTarget ? Color.theme(\.blue).opacity(0.3) : isSelected ? Color.theme(\.raised) : .clear)
         .overlay(alignment: .trailing) { Color.theme(\.line).frame(width: 1) }
         .contentShape(Rectangle())
         // A tap gesture rather than a button, so the tab can also be dragged.
