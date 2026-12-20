@@ -1,0 +1,87 @@
+import XCTest
+@testable import HarborCore
+
+final class UsageAndScheduleTests: XCTestCase {
+    func testReadsClaudeUsage() {
+        let text = """
+        Current session: 12% used · resets 3pm
+        Current week (all models): 31% used · day 5 of 7 · resets Dec 23 at 7am (Asia/Seoul)
+        Current week (Fable): 0% used · resets Dec 23
+        """
+        XCTAssertEqual(UsageMeter.claude(text), [UsageMeter(window: .fiveHours, percent: 12), UsageMeter(window: .week, percent: 31)])
+    }
+
+    func testReadsClaudeUsageWithoutSession() {
+        XCTAssertEqual(UsageMeter.claude("Current week (all models): 7% used"), [UsageMeter(window: .week, percent: 7)])
+    }
+
+    func testCodexWindow() {
+        XCTAssertEqual(UsageMeter.codex(usedPercent: 29.6, windowMinutes: 10080), UsageMeter(window: .week, percent: 30))
+        XCTAssertEqual(UsageMeter.codex(usedPercent: 3, windowMinutes: 300).window, .fiveHours)
+    }
+
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Seoul")!
+        return calendar
+    }
+
+    private func date(_ text: String) -> Date {
+        let formatter = ISO8601DateFormatter()
+        formatter.timeZone = calendar.timeZone
+        formatter.formatOptions = [.withFullDate, .withTime, .withColonSeparatorInTime, .withDashSeparatorInDate]
+        return formatter.date(from: text)!
+    }
+
+    func testNextDailyRun() {
+        let schedule = Schedule(hour: 9, minute: 0)
+        XCTAssertEqual(schedule.next(after: date("2026-12-20T08:00:00"), calendar: calendar), date("2026-12-20T09:00:00"))
+        XCTAssertEqual(schedule.next(after: date("2026-12-20T09:00:00"), calendar: calendar), date("2026-12-21T09:00:00"))
+    }
+
+    func testNextWeeklyRun() {
+        // 2026-12-20 is a Sunday; 2 is Monday.
+        let schedule = Schedule(hour: 8, minute: 30, weekdays: [2])
+        XCTAssertEqual(schedule.next(after: date("2026-12-20T10:00:00"), calendar: calendar), date("2026-12-21T08:30:00"))
+    }
+
+    func testMissedRunIsDueOnce() {
+        let schedule = Schedule(hour: 9, minute: 0)
+        let created = date("2026-12-19T12:00:00")
+        XCTAssertTrue(schedule.isDue(lastRun: nil, created: created, now: date("2026-12-20T11:00:00"), calendar: calendar))
+        XCTAssertFalse(schedule.isDue(lastRun: date("2026-12-20T11:00:00"), created: created, now: date("2026-12-20T12:00:00"), calendar: calendar))
+    }
+
+    func testReadsTime() {
+        XCTAssertTrue(Schedule.time("9:05")! == (9, 5))
+        XCTAssertNil(Schedule.time("25:00"))
+    }
+
+    func testFileLinks() {
+        XCTAssertEqual(FileLink.candidates("src/app.ts:12:4", folder: "/repo"), ["/repo/src/app.ts"])
+        XCTAssertEqual(FileLink.candidates("'~/Desktop/a.png'", folder: "/repo", home: "/Users/me"), ["/Users/me/Desktop/a.png"])
+        XCTAssertEqual(FileLink.candidates("/tmp/x.png.", folder: "/repo"), ["/tmp/x.png"])
+        XCTAssertEqual(FileLink.candidates("README.md", folder: "/repo"), ["/repo/README.md"])
+        XCTAssertEqual(FileLink.candidates("https://a.com/b", folder: "/repo"), [])
+        XCTAssertEqual(FileLink.candidates("hello", folder: "/repo"), [])
+    }
+}
+
+final class DueDateTests: XCTestCase {
+    private let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Seoul")!
+        return calendar
+    }()
+
+    private var now: Date { calendar.date(from: DateComponents(year: 2026, month: 12, day: 20, hour: 15))! }
+
+    func testReadsDays() {
+        XCTAssertEqual(DueDate.parse("12/24", now: now, calendar: calendar), "2026-12-24")
+        XCTAssertEqual(DueDate.parse("1/5", now: now, calendar: calendar), "2027-01-05")
+        XCTAssertEqual(DueDate.parse("2027-02-03", now: now, calendar: calendar), "2027-02-03")
+        XCTAssertEqual(DueDate.parse("내일", now: now, calendar: calendar), "2026-12-21")
+        XCTAssertNil(DueDate.parse("13/40", now: now, calendar: calendar))
+        XCTAssertNil(DueDate.parse("", now: now, calendar: calendar))
+    }
+}

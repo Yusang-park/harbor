@@ -14,6 +14,8 @@ final class SlotGrid: NSView {
     private var attached: [SlotView] = []
     private var empties: [NSHostingView<EmptySlot>] = []
     private var voiceObserver: AnyCancellable?
+    var onWordClick: (String, String) -> Void = { _, _ in }
+    var onEmptyClick: () -> Void = {}
 
     init(engine: GhosttyEngine, store: WorkspaceStore) {
         self.engine = engine
@@ -44,7 +46,7 @@ final class SlotGrid: NSView {
         let free = store.selectedTab.layout.slots.count - visible.count
         while empties.count > free { empties.removeLast().removeFromSuperview() }
         while empties.count < free {
-            let view = NSHostingView(rootView: EmptySlot { [store] in store.addSession() })
+            let view = NSHostingView(rootView: EmptySlot { [weak self] in self?.onEmptyClick() })
             empties.append(view)
             addSubview(view)
         }
@@ -135,6 +137,7 @@ final class SlotGrid: NSView {
         arrange()
         slot.layoutSubtreeIfNeeded()
         terminal.onFocus = { [store] in store.focus(id) }
+        terminal.onWordClick = { [weak self] word in self?.onWordClick(id, word) }
         terminal.onClose = { [weak self] isAlive in self?.closeRequested(id, isAlive: isAlive) }
         terminal.create(app: engine.app, command: Tmux.attachCommand(id), folder: session.folder)
     }

@@ -21,15 +21,23 @@ final class TabLayoutTests: XCTestCase {
         XCTAssertFalse(layout.split("a", adding: "y"))
     }
 
-    func testSplitShapeStaysAfterClosingUntilTheColumnIsEmpty() {
+    func testClosingHalfOfACutColumnMakesItWhole() {
         var layout = TabLayout(sessions: ["a", "b"])
         layout.split("a", adding: "x")
         layout.remove("x")
-        XCTAssertEqual(layout.splits.first, true)
+        XCTAssertEqual(layout.splits, Array(repeating: false, count: 5))
         XCTAssertEqual(layout.sessions, ["a", "b"])
-        layout.remove("a")
+        layout.split("b", adding: "y")
         layout.remove("b")
         XCTAssertEqual(layout.splits, Array(repeating: false, count: 5))
+        XCTAssertEqual(layout.slots.count, 5)
+    }
+
+    func testFullTabKeepsRoomAfterClosingOne() {
+        var layout = TabLayout(sessions: (1...10).map(String.init))
+        layout.remove("1")
+        XCTAssertEqual(layout.sessions.count, 9)
+        XCTAssertGreaterThanOrEqual(layout.slots.count, 9)
     }
 
     func testSixthSessionCutsTheLastColumnAndTenIsTheLimit() {

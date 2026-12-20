@@ -9,9 +9,12 @@ struct Session: Codable, Identifiable, Equatable {
     var conversation: Conversation?
     /// Moved by hand, so it stays where it was put.
     var isPlaced: Bool?
+    /// Set while the session sits on the long-term screen instead of a tab.
+    var longTermSince: Date?
+    var lastActive: Date?
 
     static func make(in folder: String) -> Session {
-        Session(id: "h-" + UUID().uuidString.prefix(8).lowercased(), folder: folder, customName: nil, conversation: nil, isPlaced: nil)
+        Session(id: "h-" + UUID().uuidString.prefix(8).lowercased(), folder: folder, customName: nil, conversation: nil, isPlaced: nil, longTermSince: nil, lastActive: nil)
     }
 }
 

@@ -20,6 +20,12 @@ final class WorkspaceStore: ObservableObject {
     @Published private(set) var liveTitles: [String: String] = [:]
     @Published private(set) var waiting: [Waiting] = []
     @Published var voiceTargetID: String?
+    /// Finished automation runs, shown after the sessions in the waiting bar.
+    @Published var automationWaiting: [Waiting] = []
+    /// Sessions kept on the long-term screen, oldest first.
+    @Published private(set) var longTerm: [String] = []
+    /// The last line an agent wrote, for the long-term screen.
+    @Published private(set) var notes: [String: String] = [:]
     @Published var isTranscribing = false
     /// Sessions with an open menu, such as a permission question.
     private(set) var choosing: Set<String> = []
@@ -30,6 +36,11 @@ final class WorkspaceStore: ObservableObject {
     /// Show a waiting session above the current tab.
     var onPeek: (String) -> Void = { _ in }
     var onRemove: (String) -> Void = { _ in }
+    var onOpenAutomation: (String) -> Void = { _ in }
+    var onDismissAutomation: (String) -> Void = { _ in }
+
+    var allWaiting: [Waiting] { waiting + automationWaiting }
+    static let automationPrefix = "automation:"
 
     /// How many sessions gather in a tab before the project gets another one.
     var sessionLimit = { TabLayout.columnCount }
@@ -37,6 +48,7 @@ final class WorkspaceStore: ObservableObject {
     private let queue = DispatchQueue(label: "harbor.poll")
     private let finder = ConversationFinder()
     private var timer: Timer?
+    private var ticks = 0
     private var readSessions: Set<String> = []
     private var agents: Set<String> = []
     private var finishLines: [String: String] = [:]
@@ -102,14 +114,66 @@ final class WorkspaceStore: ObservableObject {
     private var currentFolder: String { focused?.folder ?? NSHomeDirectory() }
 
     /// Fills the first free slot of this tab. When the tab is full, the project's next tab takes it.
-    func addSession(in folder: String? = nil) {
+    func addSession(in folder: String? = nil, command: String? = nil) {
         let session = Session.make(in: folder ?? currentFolder)
         sessions[session.id] = session
+        if let command {
+            Tmux.ensure(session)
+            Tmux.run(["send-keys", "-t", "=" + session.id + ":", "-l", command])
+            Tmux.run(["send-keys", "-t", "=" + session.id + ":", "Enter"])
+        }
         let index = hasRoom(selectedTab) ? selectedIndex : indexOfTab(for: ProjectFolder.root(of: session.folder))
         tabs[index].layout.append(session.id)
         selectedTabID = tabs[index].id
         focusedID = session.id
         changed()
+    }
+
+    /// Where the next new session goes, counted from 1.
+    var nextSlotNumber: Int? { hasRoom(selectedTab) ? selectedTab.layout.sessions.count + 1 : nil }
+
+    /// Folders of open sessions and project tabs, the current one first.
+    var recentFolders: [String] {
+        var seen: [String] = []
+        for folder in [currentFolder] + tabs.compactMap(\.project) + sessions.values.map(\.folder) + [NSHomeDirectory()]
+        where !seen.contains(folder) { seen.append(folder) }
+        return seen
+    }
+
+    // MARK: Long-term
+
+    func toggleLongTerm(_ id: String) {
+        guard sessions[id] != nil else { return }
+        if let index = longTerm.firstIndex(of: id) {
+            longTerm.remove(at: index)
+            sessions[id]!.longTermSince = nil
+            let tab = hasRoom(selectedTab) ? selectedIndex : indexOfTab(for: ProjectFolder.root(of: sessions[id]!.folder))
+            tabs[tab].layout.append(id)
+            selectedTabID = tabs[tab].id
+            focusedID = id
+        } else {
+            takeOutOfTab(id)
+            sessions[id]!.longTermSince = Date()
+            longTerm.append(id)
+            onRemove(id)
+        }
+        changed()
+    }
+
+    private func takeOutOfTab(_ id: String) {
+        guard let tabIndex = tabs.firstIndex(where: { $0.layout.sessions.contains(id) }) else { return }
+        let position = tabs[tabIndex].layout.sessions.firstIndex(of: id)!
+        tabs[tabIndex].layout.remove(id)
+        let left = tabs[tabIndex].layout.sessions
+        if focusedID == id { focusedID = left.isEmpty ? nil : left[min(position, left.count - 1)] }
+        if left.isEmpty, tabs.count > 1 {
+            let wasSelected = tabs[tabIndex].id == selectedTabID
+            tabs.remove(at: tabIndex)
+            if wasSelected {
+                selectedTabID = tabs[min(tabIndex, tabs.count - 1)].id
+                focusedID = selectedTab.layout.sessions.first
+            }
+        }
     }
 
     // MARK: Sorting by project
@@ -184,24 +248,15 @@ final class WorkspaceStore: ObservableObject {
     }
 
     func remove(_ id: String) {
-        guard sessions[id] != nil, let tabIndex = tabs.firstIndex(where: { $0.layout.sessions.contains(id) }) else { return }
-        let position = tabs[tabIndex].layout.sessions.firstIndex(of: id)!
-        tabs[tabIndex].layout.remove(id)
+        guard sessions[id] != nil else { return }
+        takeOutOfTab(id)
+        longTerm.removeAll { $0 == id }
         sessions[id] = nil
         statuses[id] = nil
         liveTitles[id] = nil
+        notes[id] = nil
         waiting.removeAll { $0.id == id }
         onRemove(id)
-        let left = tabs[tabIndex].layout.sessions
-        if focusedID == id { focusedID = left.isEmpty ? nil : left[min(position, left.count - 1)] }
-        if left.isEmpty, tabs.count > 1 {
-            let wasSelected = tabs[tabIndex].id == selectedTabID
-            tabs.remove(at: tabIndex)
-            if wasSelected {
-                selectedTabID = tabs[min(tabIndex, tabs.count - 1)].id
-                focusedID = selectedTab.layout.sessions.first
-            }
-        }
         changed()
     }
 
@@ -222,7 +277,10 @@ final class WorkspaceStore: ObservableObject {
 
     /// Shows a session wherever it is.
     func open(_ id: String) {
-        guard let tab = tabs.first(where: { $0.layout.sessions.contains(id) }) else { return }
+        guard let tab = tabs.first(where: { $0.layout.sessions.contains(id) }) else {
+            if longTerm.contains(id) { toggleLongTerm(id) }
+            return
+        }
         selectedTabID = tab.id
         focusedID = id
         settle(id)
@@ -230,11 +288,12 @@ final class WorkspaceStore: ObservableObject {
     }
 
     func openWaiting(index: Int) {
-        guard waiting.indices.contains(index) else { return }
-        openWaiting(waiting[index].id)
+        guard allWaiting.indices.contains(index) else { return }
+        openWaiting(allWaiting[index].id)
     }
 
     func openWaiting(_ id: String) {
+        if id.hasPrefix(Self.automationPrefix) { return onOpenAutomation(String(id.dropFirst(Self.automationPrefix.count))) }
         onPeek(id)
         settle(id)
     }
@@ -247,12 +306,13 @@ final class WorkspaceStore: ObservableObject {
     }
 
     func openNextWaiting() {
-        guard !waiting.isEmpty else { return }
-        let current = waiting.firstIndex { $0.id == focusedID }
-        openWaiting(index: current.map { ($0 + 1) % waiting.count } ?? 0)
+        guard !allWaiting.isEmpty else { return }
+        let current = allWaiting.firstIndex { $0.id == focusedID }
+        openWaiting(index: current.map { ($0 + 1) % allWaiting.count } ?? 0)
     }
 
     func dismissWaiting(_ id: String) {
+        if id.hasPrefix(Self.automationPrefix) { return onDismissAutomation(String(id.dropFirst(Self.automationPrefix.count))) }
         statuses[id] = .idle
         waiting.removeAll { $0.id == id }
     }
@@ -277,7 +337,12 @@ final class WorkspaceStore: ObservableObject {
         awake = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Watching agent sessions")
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                // While another app is in front, every other look is enough. Replies that end in between are still caught.
+                self.ticks += 1
+                if NSApp.isActive || self.ticks % 2 == 0 { self.refresh() }
+            }
         }
         timer?.tolerance = 0.3
     }
@@ -301,6 +366,7 @@ final class WorkspaceStore: ObservableObject {
         var nextStatuses: [String: SessionStatus] = [:]
         choosing = Set(live.filter(\.reading.showsChoice).map(\.pane.session))
         var nextTitles: [String: String] = [:]
+        var nextNotes: [String: String] = [:]
         var nextWaiting = waiting
         var nextSessions = sessions
         var started: [String] = []
@@ -317,6 +383,9 @@ final class WorkspaceStore: ObservableObject {
                                             isFocused: NSApp.isActive && focusedID == id)
             nextStatuses[id] = status
             nextTitles[id] = displayTitle(item.pane)
+            if !item.reading.note.isEmpty { nextNotes[id] = item.reading.note }
+            // Saved at most once a minute.
+            if status == .working, Date().timeIntervalSince(sessions[id]?.lastActive ?? .distantPast) > 60 { nextSessions[id]!.lastActive = Date() }
             let position = nextWaiting.firstIndex { $0.id == id }
             guard status.isWaiting else { position.map { _ = nextWaiting.remove(at: $0) }; continue }
             let since = position.map { nextWaiting[$0].since } ?? Date()
@@ -327,6 +396,7 @@ final class WorkspaceStore: ObservableObject {
         if nextSessions != sessions { sessions = nextSessions; save() }
         if nextStatuses != statuses { statuses = nextStatuses }
         if nextTitles != liveTitles { liveTitles = nextTitles }
+        if nextNotes != notes { notes = nextNotes }
         if nextWaiting != waiting { waiting = nextWaiting }
         started.forEach(sort)
     }
@@ -355,7 +425,7 @@ final class WorkspaceStore: ObservableObject {
 
     // MARK: Storage
 
-    private struct Saved: Codable { var tabs: [WorkTab]; var sessions: [Session]; var selectedTabID: String; var focusedID: String? }
+    private struct Saved: Codable { var tabs: [WorkTab]; var sessions: [Session]; var selectedTabID: String; var focusedID: String?; var longTerm: [String]? }
 
     func load() {
         do {
@@ -363,9 +433,11 @@ final class WorkspaceStore: ObservableObject {
             if FileManager.default.fileExists(atPath: Paths.workspace.path) {
                 let saved = try JSONDecoder().decode(Saved.self, from: Data(contentsOf: Paths.workspace))
                 tabs = saved.tabs
+                for index in tabs.indices { tabs[index].layout.tidy() }
                 sessions = Dictionary(uniqueKeysWithValues: saved.sessions.map { ($0.id, $0) })
                 selectedTabID = saved.selectedTabID
                 focusedID = saved.focusedID
+                longTerm = (saved.longTerm ?? []).filter { sessions[$0] != nil }
                 reopened = Set(saved.sessions.filter { $0.conversation != nil }.map(\.id))
             }
         } catch { NSLog("Harbor could not read the saved workspace: \(error)") }
@@ -373,7 +445,7 @@ final class WorkspaceStore: ObservableObject {
     }
 
     private func save() {
-        let saved = Saved(tabs: tabs, sessions: Array(sessions.values), selectedTabID: selectedTabID, focusedID: focusedID)
+        let saved = Saved(tabs: tabs, sessions: Array(sessions.values), selectedTabID: selectedTabID, focusedID: focusedID, longTerm: longTerm)
         do { try JSONEncoder().encode(saved).write(to: Paths.workspace, options: .atomic) }
         catch { NSLog("Harbor could not save the workspace: \(error)") }
     }

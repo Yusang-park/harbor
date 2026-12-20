@@ -7,6 +7,8 @@ final class SurfaceView: NSView {
     let sessionID: String
     var onClose: (Bool) -> Void = { _ in }
     var onFocus: () -> Void = {}
+    /// A plain click landed on this word. It may be a file path.
+    var onWordClick: (String) -> Void = { _ in }
     private(set) var surface: ghostty_surface_t?
     private var markedText = ""
     /// Non-nil while a key-down event is being interpreted by the input method.
@@ -299,8 +301,19 @@ final class SurfaceView: NSView {
             let extra: NSEvent.ModifierFlags = event.modifierFlags.contains(.command) ? .shift : []
             button(start, GHOSTTY_MOUSE_PRESS, GHOSTTY_MOUSE_LEFT, adding: extra)
             button(event, GHOSTTY_MOUSE_RELEASE, GHOSTTY_MOUSE_LEFT, adding: extra)
+            if let word = wordUnderMouse() { onWordClick(word) }
         }
         leftButton = .up
+    }
+
+    /// The word Ghostty finds at the last mouse position.
+    private func wordUnderMouse() -> String? {
+        guard let surface else { return nil }
+        var text = ghostty_text_s()
+        guard ghostty_surface_quicklook_word(surface, &text) else { return nil }
+        defer { ghostty_surface_free_text(surface, &text) }
+        let word = String(decoding: UnsafeRawBufferPointer(start: text.text, count: Int(text.text_len)), as: UTF8.self)
+        return word.isEmpty ? nil : word
     }
 
     private func startSelecting(at event: NSEvent) {

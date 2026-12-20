@@ -1,4 +1,5 @@
 import AppKit
+import HarborCore
 import SwiftUI
 
 @MainActor
@@ -16,6 +17,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var translation: Translation?
     private var settingsScreen: SettingsScreen?
     private var peek: (view: PeekView, returnTo: String?)?
+    private let app = AppState()
+    private let usage = UsageStore()
+    private let automations = AutomationStore()
+    private let todos = TodoStore()
+    private lazy var automationModel = AutomationScreenModel(store: automations)
+    private lazy var longTermModel = LongTermModel(store: store)
+    private lazy var todoModel = TodoBoardModel(todos: todos, automations: automations)
+    private lazy var preview = FilePreview(app: app)
+    private var screenHost: NSView!
+    private var center: CenterView!
+    private var draft: AnyObject?
+    private var previewObserver: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Theme.registerFonts()
@@ -32,13 +45,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.onPeek = { [unowned self] in showPeek($0) }
         store.onFocusChange = { [grid] in grid.focusTerminal() }
         store.onRemove = { [grid] in grid.detach($0) }
+        store.onOpenAutomation = { [unowned self] id in
+            setMode(.automations)
+            automationModel.select(id)
+        }
+        store.onDismissAutomation = { [automations] in automations.markRead($0) }
+        automations.onChange = { [unowned self] in showAutomationNews() }
+        automationModel.onOpenSession = { [unowned self] in openAutomationSession($0) }
+        automationModel.onEdit = { [unowned self] in editAutomation($0) }
+        automationModel.onDelete = { [unowned self] in deleteAutomation($0) }
+        longTermModel.onOpen = { [unowned self] in showPeek($0) }
+        todoModel.onStart = { [unowned self] in startSession(for: $0) }
+        todoModel.onEdit = { [unowned self] in editTodo($0) }
+        grid.onWordClick = { [unowned self] in showFile(named: $1, from: $0) }
+        grid.onEmptyClick = { [unowned self] in openNewSession() }
+        previewObserver = app.$preview.sink { [unowned self] url in
+            preview.show(url)
+            center.showsPreview = url != nil
+        }
+        shortcuts.onMode = { [unowned self] in setMode($0) }
+        dictation.fieldTarget = { [unowned self] in overlayView == nil ? nil : window.firstResponder as? NSTextView }
         grid.reload()
         grid.focusTerminal()
         store.startPolling()
         handy.start()
         shortcuts.start(window: window)
         settings.onShortcutsChange = { [unowned self] in dictation.registerHotKey() }
+        settings.onVoiceModelChange = { [unowned self] in dictation.applyKeepsLoaded() }
         dictation.start()
+        automations.start()
+        todos.load()
+        usage.start()
     }
 
     func applicationWillTerminate(_ notification: Notification) { dictation.stop() }
@@ -49,13 +86,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func buildWindow() {
         let content = NSView()
-        let top = NSHostingView(rootView: TopBars(store: store, actions: self))
+        let top = NSHostingView(rootView: TopBars(app: app, store: store, usage: usage, automations: automations, todos: todos, actions: self))
+        let screens = NSHostingView(rootView: ModeScreen(app: app, store: store, automations: automations, todos: todos,
+                                                         automationModel: automationModel, longTermModel: longTermModel, todoModel: todoModel))
+        screens.sizingOptions = []
+        screens.safeAreaRegions = []
+        screens.isHidden = true
+        screenHost = screens
+        center = CenterView(main: [grid, screens], preview: preview)
         let bottom = NSHostingView(rootView: WaitingBar(store: store))
         top.sizingOptions = []
         bottom.sizingOptions = []
         // The top rows sit in the title bar area.
         top.safeAreaRegions = []
-        for view in [top, grid, bottom] {
+        for view in [top, center!, bottom] {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
             view.leadingAnchor.constraint(equalTo: content.leadingAnchor).isActive = true
@@ -64,8 +108,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSLayoutConstraint.activate([
             top.topAnchor.constraint(equalTo: content.topAnchor),
             top.heightAnchor.constraint(equalToConstant: TopBars.height),
-            grid.topAnchor.constraint(equalTo: top.bottomAnchor),
-            grid.bottomAnchor.constraint(equalTo: bottom.topAnchor),
+            center.topAnchor.constraint(equalTo: top.bottomAnchor),
+            center.bottomAnchor.constraint(equalTo: bottom.topAnchor),
             bottom.heightAnchor.constraint(equalToConstant: WaitingBar.height),
             bottom.bottomAnchor.constraint(equalTo: content.bottomAnchor),
         ])
@@ -89,7 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func perform(_ action: ShortcutAction) -> Bool {
         switch action {
-        case .newSession: store.addSession()
+        case .newSession: openNewSession()
         case .closeSession: closeFocused()
         case .split: store.splitFocused()
         case .newTab: store.addTab()
@@ -104,6 +148,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .translate: return translateSelection()
         // Handled by a system-wide hot key.
         case .dictate: return false
+        case .newTodo: openQuickTodo()
+        case .toggleLongTerm: toggleLongTerm()
         }
         return true
     }
@@ -127,7 +173,153 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         overlayView?.removeFromSuperview()
         overlayView = nil
         shortcuts.overlay = nil
-        grid.focusTerminal()
+        draft = nil
+        restoreFocus()
+    }
+
+    /// The cursor goes back to the sessions, or to the screen shown instead of them.
+    private func restoreFocus() {
+        if app.mode == .sessions { grid.focusTerminal() } else { window.makeFirstResponder(screenHost) }
+    }
+
+    // MARK: Modes
+
+    func setMode(_ mode: Mode) {
+        if peek != nil { closePeek() }
+        app.mode = mode
+        grid.isHidden = mode != .sessions
+        screenHost.isHidden = mode == .sessions
+        shortcuts.screen = switch mode {
+        case .sessions: nil
+        case .automations: automationModel
+        case .longTerm: longTermModel
+        case .todo: todoModel
+        }
+        if mode == .sessions { grid.reload() }
+        restoreFocus()
+    }
+
+    private func toggleLongTerm() {
+        if let id = peek?.view.slot.sessionID {
+            closePeek()
+            return store.toggleLongTerm(id)
+        }
+        if app.mode == .longTerm, let id = longTermModel.selected { return store.toggleLongTerm(id) }
+        store.focusedID.map(store.toggleLongTerm)
+    }
+
+    // MARK: Windows
+
+    func openNewSession(text: String = "", folder: String? = nil) {
+        if app.mode != .sessions { setMode(.sessions) }
+        var folders = store.recentFolders
+        if let folder {
+            folders.removeAll { $0 == folder }
+            folders.insert(folder, at: 0)
+        }
+        let draft = NewSessionDraft(text: text, folders: folders, slot: store.nextSlotNumber.map(Labels.slotNumber) ?? Labels.newTabSlot,
+                                    onStart: { [unowned self] folder, command in
+                                        closeOverlay()
+                                        store.addSession(in: folder, command: command)
+                                    },
+                                    onClose: { [unowned self] in closeOverlay() })
+        show(NewSessionPanel(draft: draft), keys: draft)
+        self.draft = draft
+    }
+
+    @objc func openQuickTodo() { editTodo(nil) }
+
+    private func editTodo(_ item: TodoItem?) {
+        // The project of the current session first, then the ones with the most todos. The home folder is no project.
+        let folders = store.recentFolders.filter { $0 != NSHomeDirectory() }.map { URL(filePath: $0).lastPathComponent }
+        let busiest = Dictionary(grouping: todos.items.compactMap(\.project)) { $0 }.sorted { $0.value.count > $1.value.count }.map(\.key)
+        let projects = Array(NSOrderedSet(array: Array(folders.prefix(1)) + busiest + folders + [Labels.noProject])) as! [String]
+        let draft = TodoDraft(item, projects: projects,
+                              onSave: { [unowned self] draft in
+                                  if var item = draft.original {
+                                      item.title = draft.title
+                                      item.project = draft.project == Labels.noProject ? nil : draft.project
+                                      item.due = draft.dueDay
+                                      item.images = draft.attachments.files.map(\.path)
+                                      todos.update(item)
+                                  } else {
+                                      todos.add(draft.title, project: draft.project == Labels.noProject ? nil : draft.project, due: draft.dueDay, images: draft.attachments.files)
+                                  }
+                                  closeOverlay()
+                              },
+                              onClose: { [unowned self] in closeOverlay() })
+        show(QuickTodoPanel(draft: draft, voiceKeys: settings.shortcuts[.dictate]?.label), keys: draft)
+        self.draft = draft
+    }
+
+    private func editAutomation(_ automation: Automation?) {
+        let draft = AutomationDraft(automation, folder: store.recentFolders[0],
+                                    onSave: { [unowned self] in
+                                        automations.save($0)
+                                        automationModel.selectedID = $0.id
+                                        closeOverlay()
+                                    },
+                                    onClose: { [unowned self] in closeOverlay() })
+        show(AutomationEditor(draft: draft), keys: draft)
+        self.draft = draft
+    }
+
+    private func deleteAutomation(_ automation: Automation) {
+        let alert = NSAlert()
+        alert.messageText = Labels.deleteQuestion
+        alert.informativeText = "\(automation.name)\n\(Labels.deleteDetail)"
+        alert.addButton(withTitle: Labels.delete)
+        alert.addButton(withTitle: Labels.cancel)
+        alert.beginSheetModal(for: window) { [unowned self] response in
+            if response == .alertFirstButtonReturn { automations.delete(automation.id) }
+            restoreFocus()
+        }
+    }
+
+    /// Continues the latest run's conversation in a new session.
+    private func openAutomationSession(_ automation: Automation) {
+        automations.markRead(automation.id)
+        guard let run = automation.lastRun, let id = run.conversation, let conversation = Conversation(agent: .claude, id: id) else {
+            return NSSound.beep()
+        }
+        setMode(.sessions)
+        store.addSession(in: automation.folder, command: conversation.resumeCommand)
+    }
+
+    private func showAutomationNews() {
+        store.automationWaiting = automations.unread.compactMap { id in
+            guard let automation = automations.automation(id), let run = automation.lastRun else { return nil }
+            return WorkspaceStore.Waiting(id: WorkspaceStore.automationPrefix + id, title: automation.name, note: run.summary,
+                                          status: run.failed ? .ask : .done, since: run.started)
+        }
+    }
+
+    /// A todo becomes the first message of a new session in its project's folder.
+    private func startSession(for item: TodoItem) {
+        let text = ([item.title] + [item.link].compactMap { $0 }).joined(separator: "\n")
+        let folder = item.project.flatMap { project in
+            store.recentFolders.first { URL(filePath: $0).lastPathComponent.lowercased().filter { $0.isLetter || $0.isNumber }
+                == project.lowercased().filter { $0.isLetter || $0.isNumber } }
+        }
+        openNewSession(text: text, folder: folder)
+        if let draft = draft as? NewSessionDraft { item.images.forEach { draft.attachments.add(URL(filePath: $0)) } }
+    }
+
+    /// A clicked word that names a file opens beside the sessions. Clicking it again closes it.
+    private func showFile(named word: String, from sessionID: String) {
+        guard let folder = store.sessions[sessionID]?.folder else { return }
+        let candidates = FileLink.candidates(word, folder: folder)
+        guard !candidates.isEmpty else { return }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            var isFolder: ObjCBool = false
+            let found = candidates.first { FileManager.default.fileExists(atPath: $0, isDirectory: &isFolder) && !isFolder.boolValue }
+            guard let found else { return }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                let url = URL(filePath: found)
+                self.app.preview = self.app.preview == url ? nil : url
+            }
+        }
     }
 
     private func showPeek(_ id: String) {
@@ -139,7 +331,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                             onClose: { [unowned self] in closePeek() },
                             onGoToTab: { [unowned self] in store.open(id) },
                             onEndSession: { [unowned self] in endPeekedSession(id) })
-        view.frame = grid.frame
+        view.onToggleLongTerm = { [unowned self] in toggleLongTerm() }
+        view.frame = center.frame
         view.autoresizingMask = [.width, .height]
         window.contentView!.addSubview(view)
         view.layoutSubtreeIfNeeded()
@@ -153,6 +346,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         endPeek()
         grid.reload()
         store.returnFocus(to: peek.returnTo)
+        restoreFocus()
     }
 
     /// A finished session closes at once. One that is busy or waits for an answer asks first.
@@ -207,7 +401,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 extension AppDelegate: SessionActions {
-    @objc func newSession() { store.addSession() }
+    @objc func newSession() { openNewSession() }
     @objc func newTab() { store.addTab() }
     @objc func split() { store.splitFocused() }
     @objc func nextTab() { store.stepTab(by: 1) }

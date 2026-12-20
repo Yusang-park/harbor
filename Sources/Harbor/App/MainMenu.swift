@@ -8,6 +8,9 @@ enum MainMenu {
         let edit = submenu(Labels.edit, [
             item(Labels.copy, #selector(NSText.copy(_:)), "c", nil),
             item(Labels.paste, #selector(NSText.paste(_:)), "v", nil),
+            item(Labels.cut, #selector(NSText.cut(_:)), "x", nil),
+            item(Labels.selectAll, #selector(NSText.selectAll(_:)), "a", nil),
+            item(Labels.undo, Selector(("undo:")), "z", nil),
         ])
         let session = submenu(Labels.sessions, [
             item(Labels.newSession, #selector(AppDelegate.newSession), "", target),

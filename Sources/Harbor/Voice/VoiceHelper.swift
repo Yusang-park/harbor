@@ -12,6 +12,10 @@ final class VoiceHelper {
     private var waiting: [Int: (Result<String, Error>) -> Void] = [:]
     private var queued: [(Int, URL)] = []
     private var isReady = false
+    private var idleTimer: Timer?
+    /// The model holds about 2.5 GB, so it leaves memory when dictation has not been used for a while.
+    private static let idleLimit: TimeInterval = 20 * 60
+    var keepsLoaded = false
 
     var isInstalled: Bool { FileManager.default.isExecutableFile(atPath: Paths.voicePython.path) }
 
@@ -39,12 +43,23 @@ final class VoiceHelper {
     }
 
     func stop() {
+        idleTimer?.invalidate()
         process?.terminate()
+    }
+
+    /// Restarts the countdown after which an unused model leaves memory.
+    func stayLoaded() {
+        idleTimer?.invalidate()
+        guard !keepsLoaded else { return }
+        idleTimer = Timer.scheduledTimer(withTimeInterval: Self.idleLimit, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { if self?.waiting.isEmpty == true { self?.process?.terminate() } }
+        }
     }
 
     func transcribe(_ file: URL, then done: @escaping (Result<String, Error>) -> Void) {
         guard isInstalled else { return done(.failure(VoiceError.notInstalled)) }
         start()
+        stayLoaded()
         let id = nextID
         nextID += 1
         waiting[id] = done

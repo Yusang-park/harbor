@@ -6,7 +6,9 @@ import Carbon.HIToolbox
 /// even if the cursor or the screen changes before it is ready.
 @MainActor
 final class Dictation {
-    private enum Phase { case idle, recording(sessionID: String, paneID: String) }
+    /// Where the text goes: a session, or the text field of an open window.
+    private enum Destination { case pane(sessionID: String, paneID: String), field(NSTextView) }
+    private enum Phase { case idle, recording(Destination) }
 
     private static let submitDelay: TimeInterval = 0.08
     private let store: WorkspaceStore
@@ -14,6 +16,8 @@ final class Dictation {
     private let recorder = VoiceRecorder()
     let helper = VoiceHelper()
     private var phase = Phase.idle
+    /// The text field of an open window, if one has the cursor.
+    var fieldTarget: () -> NSTextView? = { nil }
     private var hotKey: EventHotKeyRef?
     private var escapeMonitor: Any?
     private static var shared: Dictation?
@@ -31,8 +35,7 @@ final class Dictation {
             return noErr
         }, 1, &spec, nil, nil)
         registerHotKey()
-        // Loading takes a few seconds, so it happens before the first use.
-        helper.start()
+        applyKeepsLoaded()
     }
 
     /// The shortcut works in every app, so speaking can end anywhere.
@@ -52,30 +55,45 @@ final class Dictation {
 
     func stop() { helper.stop() }
 
+    /// Kept in memory on request. Otherwise the model loads while the first words are spoken.
+    func applyKeepsLoaded() {
+        helper.keepsLoaded = settings.keepsVoiceModel
+        if settings.keepsVoiceModel { helper.start() }
+        helper.stayLoaded()
+    }
+
     private func toggle() {
         switch phase {
         case .idle: begin()
-        case .recording(let sessionID, let paneID): finish(sessionID: sessionID, paneID: paneID)
+        case .recording(let destination): finish(destination)
         }
     }
 
     private func begin() {
-        guard NSApp.isActive, let session = store.focusedID else { return NSSound.beep() }
+        let field = NSApp.isActive ? fieldTarget() : nil
+        let session = NSApp.isActive ? store.focusedID : nil
+        guard field != nil || session != nil else { return NSSound.beep() }
         guard helper.isInstalled else { return report(VoiceError.notInstalled) }
         AVCaptureDevice.requestAccess(for: .audio) { granted in
             DispatchQueue.main.async { [weak self] in
                 guard let self, case .idle = self.phase else { return }
                 guard granted else { return self.report(VoiceError.microphone) }
                 do { try self.recorder.start() } catch { return self.report(error) }
-                self.phase = .recording(sessionID: session, paneID: Tmux.activePane(session))
-                self.store.voiceTargetID = session
+                self.helper.start()
+                self.helper.stayLoaded()
+                if let field {
+                    self.phase = .recording(.field(field))
+                } else if let session {
+                    self.phase = .recording(.pane(sessionID: session, paneID: Tmux.activePane(session)))
+                    self.store.voiceTargetID = session
+                }
                 self.store.isTranscribing = false
                 self.watchEscape()
             }
         }
     }
 
-    private func finish(sessionID: String, paneID: String) {
+    private func finish(_ destination: Destination) {
         phase = .idle
         stopWatchingEscape()
         let recording: (url: URL, seconds: Double)?
@@ -85,11 +103,15 @@ final class Dictation {
         helper.transcribe(recording.url) { [weak self] result in
             try? FileManager.default.removeItem(at: recording.url)
             guard let self else { return }
-            if self.store.voiceTargetID == sessionID { self.store.voiceTargetID = nil }
+            if case .pane(let sessionID, _) = destination, self.store.voiceTargetID == sessionID { self.store.voiceTargetID = nil }
             self.store.isTranscribing = false
             switch result {
             case .failure(let error): self.report(error)
-            case .success(let text): self.deliver(text, to: paneID)
+            case .success(let text):
+                switch destination {
+                case .pane(_, let paneID): self.deliver(text, to: paneID)
+                case .field(let editor): editor.insertText(text, replacementRange: editor.selectedRange())
+                }
             }
         }
     }

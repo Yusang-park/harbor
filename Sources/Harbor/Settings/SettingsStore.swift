@@ -10,11 +10,13 @@ enum AssistantModel: String, Codable, CaseIterable {
 @MainActor
 final class SettingsStore: ObservableObject {
     private struct Entry: Codable { let action: ShortcutAction; let shortcut: Shortcut? }
-    private struct Saved: Codable { let assistantModel: AssistantModel; let shortcuts: [Entry]; let sessionLimit: Int?; let submitsDictation: Bool? }
+    private struct Saved: Codable { let assistantModel: AssistantModel; let shortcuts: [Entry]; let sessionLimit: Int?; let submitsDictation: Bool?; let keepsVoiceModel: Bool? }
     static let sessionLimits = 1...(TabLayout.columnCount * 2)
 
     @Published private(set) var assistantModel = AssistantModel.sonnet
     @Published private(set) var submitsDictation = true
+    @Published private(set) var keepsVoiceModel = false
+    var onVoiceModelChange: () -> Void = {}
     /// Called after a shortcut changes.
     var onShortcutsChange: () -> Void = {}
     @Published private(set) var sessionLimit = TabLayout.columnCount
@@ -27,6 +29,7 @@ final class SettingsStore: ObservableObject {
             assistantModel = saved.assistantModel
             if let limit = saved.sessionLimit { sessionLimit = limit }
             if let submits = saved.submitsDictation { submitsDictation = submits }
+            if let keeps = saved.keepsVoiceModel { keepsVoiceModel = keeps }
             for entry in saved.shortcuts { shortcuts[entry.action] = entry.shortcut }
         } catch { NSLog("Harbor could not read the settings: \(error)") }
     }
@@ -41,6 +44,12 @@ final class SettingsStore: ObservableObject {
     func setSubmitsDictation(_ value: Bool) {
         submitsDictation = value
         save()
+    }
+
+    func setKeepsVoiceModel(_ value: Bool) {
+        keepsVoiceModel = value
+        save()
+        onVoiceModelChange()
     }
 
     func limitSessions(to count: Int) {
@@ -68,7 +77,7 @@ final class SettingsStore: ObservableObject {
 
     private func save() {
         let entries = ShortcutAction.allCases.map { Entry(action: $0, shortcut: shortcuts[$0]) }
-        do { try JSONEncoder().encode(Saved(assistantModel: assistantModel, shortcuts: entries, sessionLimit: sessionLimit, submitsDictation: submitsDictation)).write(to: Paths.settings, options: .atomic) }
+        do { try JSONEncoder().encode(Saved(assistantModel: assistantModel, shortcuts: entries, sessionLimit: sessionLimit, submitsDictation: submitsDictation, keepsVoiceModel: keepsVoiceModel)).write(to: Paths.settings, options: .atomic) }
         catch { NSLog("Harbor could not save the settings: \(error)") }
     }
 }

@@ -4,7 +4,7 @@ struct SettingsPanel: View {
     @ObservedObject var screen: SettingsScreen
     @ObservedObject var settings: SettingsStore
 
-    private static let sessionActions: [ShortcutAction] = [.newSession, .closeSession, .split, .focusLeft, .focusRight, .focusUp, .focusDown]
+    private static let sessionActions: [ShortcutAction] = [.newSession, .closeSession, .split, .toggleLongTerm, .focusLeft, .focusRight, .focusUp, .focusDown]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -33,6 +33,12 @@ struct SettingsPanel: View {
                                     choice(Labels.off, !settings.submitsDictation) { settings.setSubmitsDictation(false) }
                                 }
                             }
+                            SettingRow(title: Labels.keepsVoiceModel) {
+                                HStack(spacing: 8) {
+                                    choice(Labels.on, settings.keepsVoiceModel) { settings.setKeepsVoiceModel(true) }
+                                    choice(Labels.off, !settings.keepsVoiceModel) { settings.setKeepsVoiceModel(false) }
+                                }
+                            }
                         }
                         section(Labels.sessions, Self.sessionActions)
                     }
@@ -52,7 +58,7 @@ struct SettingsPanel: View {
                             shortcutRow(.nextWaiting)
                             SettingRow(title: Labels.openByNumber) { fixedKeys("⌥1 – ⌥9") }
                         }
-                        section(Labels.tools, [.translate, .settings])
+                        section(Labels.tools, [.translate, .newTodo, .settings])
                         KeyAction(keys: Labels.restore, title: Labels.restoreDetail) { settings.restoreShortcuts() }
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }

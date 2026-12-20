@@ -15,6 +15,10 @@ enum Paths {
     static let voicePython = support.appending(path: "voice/.venv/bin/python")
     static let voiceScript = resources.appending(path: "voice/transcribe.py")
     static let fonts = resources.appending(path: "fonts")
+    static let attachments = support.appending(path: "attachments")
+    static let automations = support.appending(path: "automations.json")
+    static let todos = support.appending(path: "todos.json")
+    static let codex = URL.homeDirectory.appending(path: ".local/bin/codex")
     static let tmux = "/opt/homebrew/bin/tmux"
     static let handyLog = URL.libraryDirectory.appending(path: "Logs/com.pais.handy/handy.log")
 }

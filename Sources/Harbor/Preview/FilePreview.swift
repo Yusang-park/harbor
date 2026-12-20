@@ -1,0 +1,90 @@
+import AppKit
+import Quartz
+import SwiftUI
+
+/// A file shown beside the sessions: images, PDFs, text and anything else Quick Look can show.
+@MainActor
+final class FilePreview: NSView {
+    static let headerHeight: CGFloat = 37
+    private let header: NSHostingView<FilePreviewHeader>
+    private let preview = QLPreviewView(frame: .zero, style: .normal)!
+    private let app: AppState
+
+    init(app: AppState) {
+        self.app = app
+        header = NSHostingView(rootView: FilePreviewHeader(app: app))
+        super.init(frame: .zero)
+        header.sizingOptions = []
+        addSubview(header)
+        addSubview(preview)
+        preview.shouldCloseWithWindow = false
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not used") }
+
+    override var isFlipped: Bool { true }
+
+    func show(_ url: URL?) { preview.previewItem = url as NSURL? }
+
+    override func layout() {
+        super.layout()
+        header.frame = NSRect(x: 0, y: 0, width: bounds.width, height: Self.headerHeight)
+        preview.frame = NSRect(x: 0, y: Self.headerHeight, width: bounds.width, height: bounds.height - Self.headerHeight)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        Theme.current.line.setFill()
+        NSRect(x: 0, y: 0, width: 1, height: bounds.height).fill()
+    }
+}
+
+struct FilePreviewHeader: View {
+    @ObservedObject var app: AppState
+
+    var body: some View {
+        HStack(spacing: 16) {
+            Text(app.preview?.lastPathComponent ?? "").lineLimit(1).truncationMode(.middle)
+            Spacer()
+            if let url = app.preview {
+                Button(Labels.openInFinder) { NSWorkspace.shared.activateFileViewerSelecting([url]) }.buttonStyle(.plain)
+                    .foregroundStyle(Color.theme(\.muted))
+            }
+            Button { app.preview = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain).foregroundStyle(Color.theme(\.muted))
+        }
+        .font(.mono(13))
+        .foregroundStyle(Color.theme(\.text))
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.theme(\.deep))
+        .overlay(alignment: .bottom) { HorizontalLine() }
+    }
+}
+
+/// The area under the top rows: the sessions or another screen, with a file beside them when one is open.
+@MainActor
+final class CenterView: NSView {
+    private static let previewShare: CGFloat = 0.4
+    let main: [NSView]
+    let preview: FilePreview
+    var showsPreview = false { didSet { preview.isHidden = !showsPreview; needsLayout = true } }
+
+    init(main: [NSView], preview: FilePreview) {
+        self.main = main
+        self.preview = preview
+        super.init(frame: .zero)
+        main.forEach(addSubview)
+        addSubview(preview)
+        preview.isHidden = true
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not used") }
+
+    override var isFlipped: Bool { true }
+
+    override func layout() {
+        super.layout()
+        let previewWidth = showsPreview ? (bounds.width * Self.previewShare).rounded() : 0
+        main.forEach { $0.frame = NSRect(x: 0, y: 0, width: bounds.width - previewWidth, height: bounds.height) }
+        preview.frame = NSRect(x: bounds.width - previewWidth, y: 0, width: previewWidth, height: bounds.height)
+    }
+}

@@ -7,16 +7,16 @@ struct WaitingBar: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             HStack(spacing: 0) {
-                if store.waiting.isEmpty {
+                if store.allWaiting.isEmpty {
                     Text(Labels.noneWaiting).foregroundStyle(Color.theme(\.dim)).padding(.horizontal, 20)
                 } else {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("\(Labels.waiting) \(store.waiting.count)").foregroundStyle(Color.theme(\.yellow))
+                        Text("\(Labels.waiting) \(store.allWaiting.count)").foregroundStyle(Color.theme(\.yellow))
                         Text("⌘J \(Labels.next)").font(.mono(12)).foregroundStyle(Color.theme(\.muted))
                     }
                     .padding(.horizontal, 20)
                     .fixedSize()
-                    ForEach(Array(store.waiting.enumerated()), id: \.element.id) { index, item in
+                    ForEach(Array(store.allWaiting.enumerated()), id: \.element.id) { index, item in
                         WaitingItem(item: item, number: index + 1, isFocused: item.id == store.focusedID, now: context.date) { store.openWaiting(item.id) }
                             .contextMenu { Button(Labels.dismiss) { store.dismissWaiting(item.id) } }
                     }

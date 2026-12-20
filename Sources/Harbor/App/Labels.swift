@@ -1,3 +1,4 @@
+import HarborCore
 import Foundation
 
 enum Labels {
@@ -29,6 +30,9 @@ enum Labels {
     static let edit = "편집"
     static let copy = "복사"
     static let paste = "붙여넣기"
+    static let cut = "잘라내기"
+    static let selectAll = "모두 선택"
+    static let undo = "실행 취소"
     static let view = "보기"
     static let settings = "설정"
     static let translate = "번역"
@@ -45,6 +49,7 @@ enum Labels {
     static let voice = "음성 입력"
     static let dictate = "말하기 시작 / 끝"
     static let submitsDictation = "받아 적은 뒤 Enter"
+    static let keepsVoiceModel = "음성 모델 항상 올려 두기 (2.5GB)"
     static let transcribing = "받아 적는 중"
     static let voiceFailed = "음성 입력을 하지 못했습니다"
     static let voiceMicrophone = "마이크를 쓸 수 없습니다. 시스템 설정 > 개인정보 보호 및 보안 > 마이크에서 Harbor를 켜세요."
@@ -69,6 +74,86 @@ enum Labels {
     static let restore = "기본값"
     static let restoreDetail = "단축키를 처음 상태로 되돌리기"
     static let shortcutInvalid = "⌘, ⌥, ⌃ 중 하나를 함께 누르세요. ⌘1–9와 ⌥1–9는 바꿀 수 없습니다."
+
+    static let automations = "오토메이션"
+    static let longTerm = "장기"
+    static let todo = "할 일"
+    static let claude = "Claude"
+    static let codex = "Codex"
+    static let claudeCode = "Claude Code"
+    static let shell = "터미널"
+    static let newTodo = "할 일 추가"
+    static let editTodo = "할 일 고치기"
+    static let dueDay = "날짜"
+    static let dueHint = "12/24, 내일 · 없으면 비움"
+    static let dueInvalid = "날짜는 12/24나 내일처럼 적으세요."
+    static let todoFields = "프로젝트 · 날짜"
+    static let doing = "진행 중"
+    static let markDoing = "진행 중 표시"
+    static let toggleLongTerm = "장기로 보내기 / 빼기"
+    static let folder = "폴더"
+    static let otherFolder = "다른 폴더…"
+    static let slot = "들어갈 자리"
+    static let newTabSlot = "새 탭"
+    static let start = "시작"
+    static let change = "폴더 · 에이전트 변경"
+    static let pasteImage = "이미지 붙여넣기"
+    static let firstMessage = "첫 메시지 (비워 두면 바로 시작)"
+    static let todoHint = "할 일을 적으세요"
+    static let project = "프로젝트"
+    static let add = "추가"
+    static let projectChange = "프로젝트 변경"
+    static let move = "이동"
+    static let openSession = "세션 열기"
+    static let runNow = "지금 실행"
+    static let running = "실행 중"
+    static let newAutomation = "새 오토메이션"
+    static let editAutomation = "편집"
+    static let delete = "삭제"
+    static let deleteQuestion = "이 오토메이션을 지울까요?"
+    static let deleteDetail = "지난 실행 기록도 함께 지워집니다."
+    static let result = "결과"
+    static let schedule = "일정"
+    static let lastRun = "마지막 실행"
+    static let previousRuns = "이전 실행"
+    static let never = "아직 없음"
+    static let noAutomations = "오토메이션이 없습니다. N을 눌러 추가하세요."
+    static let group = "분류"
+    static let time = "시각"
+    static let days = "요일"
+    static let everyDay = "매일"
+    static let instruction = "할 일 설명"
+    static let instructionHint = "예: 앱스토어 심사 상태를 확인하고 바뀐 점만 알려줘"
+    static let timeInvalid = "시각은 09:00처럼 적으세요."
+    static let nameMissing = "이름과 할 일 설명을 적으세요."
+    static let weekdayNames = ["일", "월", "화", "수", "목", "금", "토"]
+    static let state = "현재 상태"
+    static let period = "기간"
+    static let lastActivity = "마지막 활동"
+    static let noLongTerm = "장기 세션이 없습니다. 세션에서 ⌘L을 누르면 이곳으로 옵니다."
+    static let sendBack = "탭으로 돌려보내기"
+    static let done = "완료"
+    static let startSession = "세션 시작"
+    static let scheduled = "예정"
+    static let today = "오늘"
+    static let tomorrow = "내일"
+    static let allDay = "종일"
+    static let noTodos = "할 일이 없습니다."
+    static let openInFinder = "Finder에서 보기"
+    static let noProject = "프로젝트 없음"
+
+    static func window(_ window: UsageMeter.Window) -> String { window == .fiveHours ? "5시간" : "주간" }
+    static func automationCount(_ count: Int, running: Int) -> String {
+        running > 0 ? "오토메이션 \(count)개 · \(running)개 백그라운드 실행 중" : "오토메이션 \(count)개"
+    }
+    static func longTermCount(_ count: Int) -> String { "장기 세션 \(count)개" }
+    static func todoCount(_ count: Int) -> String { "할 일 \(count)개" }
+    static func slotNumber(_ number: Int) -> String { "\(number)번 칸" }
+    static func days(_ count: Int) -> String { "\(count + 1)일째" }
+    static func duration(_ seconds: Double) -> String {
+        let total = Int(seconds)
+        return total < 60 ? "\(total)초" : "\(total / 60)분 \(total % 60)초"
+    }
 
     static func shortcutMoved(from title: String) -> String { "'\(title)'에서 쓰던 단축키를 옮겼습니다." }
 

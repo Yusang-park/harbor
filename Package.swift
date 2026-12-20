@@ -14,7 +14,7 @@ let package = Package(
                 .linkedLibrary("c++"), .linkedLibrary("sqlite3"),
                 .linkedFramework("AppKit"), .linkedFramework("AVFoundation"), .linkedFramework("Carbon"), .linkedFramework("CoreText"),
                 .linkedFramework("IOSurface"), .linkedFramework("Metal"), .linkedFramework("MetalKit"),
-                .linkedFramework("QuartzCore"), .linkedFramework("UniformTypeIdentifiers"),
+                .linkedFramework("QuartzCore"), .linkedFramework("Quartz"), .linkedFramework("UniformTypeIdentifiers"),
             ]
         ),
         .testTarget(name: "HarborCoreTests", dependencies: ["HarborCore"]),

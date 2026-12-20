@@ -12,6 +12,7 @@ final class PeekView: NSView, KeyOverlay {
     private let onClose: () -> Void
     private let onGoToTab: () -> Void
     private let onEndSession: () -> Void
+    var onToggleLongTerm: () -> Void = {}
     private let panel = NSView()
     private let footer: NSHostingView<PeekFooter>
 
@@ -64,6 +65,7 @@ final class PeekView: NSView, KeyOverlay {
         switch shortcut {
         case settings.shortcuts[.nextWaiting]: store.openNextWaiting()
         case settings.shortcuts[.closeSession]: onEndSession()
+        case settings.shortcuts[.toggleLongTerm]: onToggleLongTerm()
         case Shortcut(36, .command): onGoToTab()
         case Shortcut(53, []) where !agentNeedsEscape: onClose()
         default: return false

@@ -50,11 +50,21 @@ public struct TabLayout: Codable, Equatable {
         return true
     }
 
-    /// Later sessions move forward. Columns left empty become whole again.
+    /// Later sessions move forward. A cut column that loses a session becomes whole again, so the
+    /// session left in it takes the full height instead of leaving an empty half.
     public mutating func remove(_ session: String) {
-        sessions.removeAll { $0 == session }
-        let used = Set(slots.prefix(sessions.count).map(\.column))
-        for column in splits.indices where !used.contains(column) { splits[column] = false }
+        guard let index = sessions.firstIndex(of: session) else { return }
+        let column = slots[index].column
+        sessions.remove(at: index)
+        splits[column] = false
+        tidy()
+    }
+
+    /// Cut columns holding one session or none become whole. Ten sessions still keep the cuts they need.
+    public mutating func tidy() {
+        let used = slots.prefix(sessions.count).map(\.column)
+        for column in splits.indices where used.filter({ $0 == column }).count < 2 { splits[column] = false }
+        while sessions.count > slots.count, let whole = splits.lastIndex(of: false) { splits[whole] = true }
     }
 
     public func neighbor(of session: String, _ direction: Direction) -> String? {
