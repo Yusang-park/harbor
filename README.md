@@ -51,7 +51,7 @@ The top row switches between four screens: Sessions `⌃1`, Automations `⌃2`, 
 - **Arranged by hand, as in Ghostty.** A handle appears at the top of a session when the pointer is near. Dragged onto another session, the half nearest the pointer turns blue: left or right puts it in a new column beside that session, top or bottom shares that session's column. Dropped on a tab it moves there, and dropped on "+ New tab" it gets a tab of its own. Tabs are reordered the same way, and a double-click on a session title or a tab renames it. The session with the cursor has a blue border.
 - **Restored after a restart.** Tabs, positions and running Claude Code or Codex conversations come back. Each conversation reopens when its tab is first shown.
 - **Several Claude accounts.** Settings list every Claude login on the Mac, and the chosen account runs new sessions, translation, automations and the usage meter through its own `CLAUDE_CONFIG_DIR`. Open sessions keep the account they started with. "Add account" opens a new session to sign in, and accounts from Orca are imported on first launch.
-- **Ghostty's look.** Fonts and terminal keys come from your Ghostty config, and the colors match claude.ai's dark theme.
+- **Ghostty's look.** Font, size, theme colors and terminal keys all come from your Ghostty config, so sessions look as they do in Ghostty.
 
 ## Waiting sessions
 
@@ -157,5 +157,5 @@ Copy `dist/Harbor.app` to `~/Applications`. macOS asks for microphone access the
 | Shortcuts and their defaults | `Sources/Harbor/Shortcuts/ShortcutAction.swift` |
 | Translation instructions | `Sources/Harbor/Assistant/AssistantProcess.swift` |
 | On-screen wording | `Sources/Harbor/App/Labels.swift` |
-| Colors | `Resources/theme.conf` |
+| Font and colors | your Ghostty config (`~/.config/ghostty/config`) |
 | tmux behavior | `Resources/tmux.conf` |

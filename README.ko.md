@@ -51,7 +51,7 @@ Harbor는 Electron이나 웹뷰 없이 [Ghostty](https://ghostty.org)의 터미�
 - **Ghostty와 같은 직접 배치.** 포인터를 세션 위쪽에 가져가면 손잡이가 나타납니다. 다른 세션 위로 끌면 포인터와 가까운 쪽 절반이 파랗게 표시되며, 왼쪽이나 오른쪽에 놓으면 그 세션 옆의 새 열로, 위나 아래에 놓으면 그 세션과 같은 열로 들어갑니다. 탭에 놓으면 그 탭으로, '+ 새 탭'에 놓으면 새 탭으로 이동합니다. 탭도 같은 방식으로 순서를 바꿀 수 있고, 세션 제목이나 탭을 더블클릭하면 이름을 변경할 수 있습니다. 커서가 있는 세션은 파란 테두리로 표시됩니다.
 - **재시동 후 복원.** 탭과 칸 위치, 진행 중이던 Claude Code·Codex 대화가 그대로 복원되며, 각 대화는 해당 탭을 처음 열 때 다시 시작됩니다.
 - **여러 Claude 계정.** 설정에서 이 Mac의 Claude 로그인을 모두 확인하고 사용할 계정을 선택할 수 있습니다. 선택한 계정의 `CLAUDE_CONFIG_DIR`로 새 세션, 번역, 오토메이션, 사용량 표시가 실행되며, 이미 열린 세션은 시작할 때의 계정을 유지합니다. '계정 추가'를 누르면 새 세션에서 로그인하고, Orca에 등록된 계정은 처음 실행할 때 자동으로 가져옵니다.
-- **Ghostty와 같은 화면.** 글꼴과 터미널 키는 Ghostty 설정을 따르고, 색상은 claude.ai 다크 테마와 같습니다.
+- **Ghostty와 같은 화면.** 글꼴, 크기, 테마 색상, 터미널 키를 모두 Ghostty 설정에서 가져오므로 세션이 Ghostty에서와 똑같이 보입니다.
 
 ## 대기 중인 세션
 
@@ -157,5 +157,5 @@ swift test                                     # 핵심 테스트 실행
 | 단축키와 기본값 | `Sources/Harbor/Shortcuts/ShortcutAction.swift` |
 | 번역 지침 | `Sources/Harbor/Assistant/AssistantProcess.swift` |
 | 화면 문구 | `Sources/Harbor/App/Labels.swift` |
-| 색상 | `Resources/theme.conf` |
+| 글꼴과 색상 | Ghostty 설정 파일(`~/.config/ghostty/config`) |
 | tmux 동작 | `Resources/tmux.conf` |

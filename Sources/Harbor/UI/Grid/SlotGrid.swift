@@ -168,7 +168,9 @@ final class SlotGrid: NSView {
         defer { showDropMarker(nil) }
         guard let dragged = DragPayload.sessionID(on: sender.draggingPasteboard),
               let target = dropTarget(at: sender.draggingLocation, dragging: dragged) else { return false }
-        return store.move(dragged, beside: target.id, at: target.edge)
+        // The drag ends first, so its picture leaves the pointer at once; the slots move right after.
+        DispatchQueue.main.async { [store] in _ = store.move(dragged, beside: target.id, at: target.edge) }
+        return true
     }
 
     override func concludeDragOperation(_ sender: NSDraggingInfo?) { showDropMarker(nil) }

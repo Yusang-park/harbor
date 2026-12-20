@@ -3,11 +3,11 @@ import CoreText
 import GhosttyKit
 import SwiftUI
 
-/// Colors come from `theme.conf`, so the app and its terminals look alike. Surfaces and quiet text are
+/// Colors come from the person's Ghostty config, so the app and its terminals look alike. Surfaces and quiet text are
 /// white laid over the background, with the same strengths claude.ai uses.
 struct Theme {
     private(set) static var current: Theme!
-    /// Same as `cursor-color` in theme.conf, which Ghostty does not hand to apps.
+    /// Harbor's own accent, for selections in its screens.
     private static let clay = NSColor(srgbRed: 0xD9 / 255, green: 0x77 / 255, blue: 0x57 / 255, alpha: 1)
 
     let background, deep, popover, raised, line, text, muted, dim: NSColor

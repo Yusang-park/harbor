@@ -58,13 +58,14 @@ struct TopBars: View {
     private func drop(_ items: [String], on tabID: String?) -> Bool {
         dropTab = nil
         guard let item = items.first else { return false }
+        // The drag ends first, so its picture leaves the pointer at once; the change follows right after.
         if let session = DragPayload.sessionID(in: item) {
             guard store.tabs.first(where: { $0.id == tabID })?.layout.sessions.contains(session) != true else { return false }
-            store.place(session, in: tabID)
+            DispatchQueue.main.async { [store] in store.place(session, in: tabID) }
             return true
         }
         guard let tabID, let dragged = DragPayload.tabID(in: item) else { return false }
-        store.moveTab(dragged, onto: tabID)
+        DispatchQueue.main.async { [store] in store.moveTab(dragged, onto: tabID) }
         return true
     }
 
