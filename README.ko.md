@@ -8,14 +8,26 @@
 
 [English](README.md) · 한국어
 
+**[⬇ Mac용 Harbor 다운로드](https://github.com/Yusang-park/harbor/releases/latest/download/Harbor.zip)**
+
+Apple 실리콘 · macOS 14 이상
+
 </div>
 
 ![한 탭에서 에이전트 세션 다섯 개를 돌리는 Harbor, 아래에 대기 줄](docs/images/ko/sessions.png)
 
 Harbor는 Orca가 하던 일을 훨씬 가볍게 합니다. Electron도 웹뷰도 없이 [Ghostty](https://ghostty.org)의 터미널 엔진을 Swift와 AppKit으로 감쌌고, 가만히 있을 때 메모리 약 130MB, CPU 약 1%를 씁니다. 세션마다 전용 tmux 서버에서 돌아가므로 Harbor를 끄거나 Mac을 다시 켜도 멈추지 않습니다. 에이전트 여러 개를 동시에 부리는 한 사람을 위해 만들었습니다. 세션은 프로젝트별 탭으로 알아서 모이고, 끝난 답은 아래에 줄을 서며, 음성 입력은 API 없이 Mac 안에서 돌아갑니다.
 
+## 설치
+
+1. [`Harbor.zip`을 받아](https://github.com/Yusang-park/harbor/releases/latest/download/Harbor.zip) 압축을 풀고 `Harbor.app`을 응용 프로그램 폴더로 옮깁니다.
+2. tmux를 한 번 설치합니다: `brew install tmux`
+3. 공증을 받지 않은 앱이라 처음 열 때 macOS가 막습니다. `Harbor.app`을 오른쪽 클릭해 열기를 누르거나, `xattr -dr com.apple.quarantine /Applications/Harbor.app`을 실행하세요.
+4. 음성 입력을 쓰려면 이 저장소의 `scripts/setup-voice.sh`를 한 번 실행합니다.
+
 ## 목차
 
+- [설치](#설치)
 - [세션](#세션)
 - [대기 줄](#대기-줄)
 - [새 세션 창](#새-세션-창)

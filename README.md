@@ -8,14 +8,26 @@
 
 English · [한국어](README.ko.md)
 
+**[⬇ Download Harbor for Mac](https://github.com/Yusang-park/harbor/releases/latest/download/Harbor.zip)**
+
+Apple silicon · macOS 14 or later
+
 </div>
 
 ![Harbor running five agent sessions in one tab, with the waiting bar at the bottom](docs/images/en/sessions.png)
 
 Harbor does what Orca does with a fraction of the weight: no Electron and no web view, only Swift and AppKit around [Ghostty](https://ghostty.org)'s terminal engine. It idles at about 130 MB and 1% CPU. Every session lives on a private tmux server, so nothing stops when Harbor quits or the Mac restarts. It is built for one person who keeps a dozen agents busy: sessions sort themselves into project tabs, finished replies line up at the bottom, and dictation runs on the Mac with no API.
 
+## Install
+
+1. [Download `Harbor.zip`](https://github.com/Yusang-park/harbor/releases/latest/download/Harbor.zip), unzip it and move `Harbor.app` to Applications.
+2. Install tmux once: `brew install tmux`.
+3. The app is not notarized, so macOS blocks the first open. Right-click `Harbor.app` and choose Open, or run `xattr -dr com.apple.quarantine /Applications/Harbor.app`.
+4. For dictation, run `scripts/setup-voice.sh` once from this repository.
+
 ## Contents
 
+- [Install](#install)
 - [Sessions](#sessions)
 - [Waiting bar](#waiting-bar)
 - [New session window](#new-session-window)
