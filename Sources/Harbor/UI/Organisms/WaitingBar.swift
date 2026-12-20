@@ -1,0 +1,34 @@
+import SwiftUI
+
+struct WaitingBar: View {
+    static let height: CGFloat = 60
+    @ObservedObject var store: WorkspaceStore
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            HStack(spacing: 0) {
+                if store.waiting.isEmpty {
+                    Text(Labels.noneWaiting).foregroundStyle(Color.theme(\.dim)).padding(.horizontal, 20)
+                } else {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("\(Labels.waiting) \(store.waiting.count)").foregroundStyle(Color.theme(\.yellow))
+                        Text("⌘J \(Labels.next)").font(.mono(12)).foregroundStyle(Color.theme(\.muted))
+                    }
+                    .padding(.horizontal, 20)
+                    .fixedSize()
+                    ForEach(Array(store.waiting.enumerated()), id: \.element.id) { index, item in
+                        WaitingItem(item: item, number: index + 1, isFocused: item.id == store.focusedID, now: context.date) { store.openWaiting(item.id) }
+                            .contextMenu { Button(Labels.dismiss) { store.dismissWaiting(item.id) } }
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .frame(height: Self.height - 1)
+        .padding(.top, 1)
+        .overlay(alignment: .top) { Color.theme(\.line).frame(height: 1) }
+        .font(.mono(13))
+        .foregroundStyle(Color.theme(\.text))
+        .background(Color.theme(\.deep))
+    }
+}

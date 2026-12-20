@@ -1,0 +1,26 @@
+import Foundation
+import HarborCore
+
+struct Session: Codable, Identifiable, Equatable {
+    let id: String
+    /// Where the session is now. It opens here again after a restart.
+    var folder: String
+    var customName: String?
+    var conversation: Conversation?
+    /// Moved by hand, so it stays where it was put.
+    var isPlaced: Bool?
+
+    static func make(in folder: String) -> Session {
+        Session(id: "h-" + UUID().uuidString.prefix(8).lowercased(), folder: folder, customName: nil, conversation: nil, isPlaced: nil)
+    }
+}
+
+struct WorkTab: Codable, Identifiable, Equatable {
+    let id: String
+    var customName: String?
+    var layout: TabLayout
+    /// The project whose sessions gather here. A tab without one takes the project of its first agent.
+    var project: String?
+
+    static func make() -> WorkTab { WorkTab(id: UUID().uuidString, customName: nil, layout: TabLayout(), project: nil) }
+}

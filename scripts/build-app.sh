@@ -1,0 +1,17 @@
+#!/bin/zsh
+# Builds dist/Harbor.app. Run scripts/build-engine.sh once first.
+set -euo pipefail
+cd "${0:A:h}/.."
+swift build -c release --product Harbor
+app=dist/Harbor.app
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp .build/release/Harbor "$app/Contents/MacOS/Harbor"
+cp Resources/Info.plist "$app/Contents/Info.plist"
+cp Resources/tmux.conf Resources/theme.conf "$app/Contents/Resources/"
+cp -R vendor/ghostty/zig-out/share/ghostty "$app/Contents/Resources/ghostty"
+cp -R vendor/ghostty/zig-out/share/terminfo "$app/Contents/Resources/terminfo"
+mkdir -p "$app/Contents/Resources/fonts"
+cp vendor/ghostty/src/font/res/JetBrainsMonoNerdFont-{Regular,Bold}.ttf "$app/Contents/Resources/fonts/"
+codesign --force --sign - "$app"
+echo "Built $PWD/$app"

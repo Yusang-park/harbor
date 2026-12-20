@@ -1,0 +1,34 @@
+import HarborCore
+import SwiftUI
+
+struct SlotHeader: View {
+    @ObservedObject var store: WorkspaceStore
+    let sessionID: String
+
+    private var isFocused: Bool { store.focusedID == sessionID }
+    private var isListening: Bool { store.voiceTargetID == sessionID }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            StatusDot(status: store.statuses[sessionID, default: .idle])
+            Text(store.title(of: sessionID)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+            if isListening {
+                Image(systemName: "mic.fill")
+                Text(Labels.listening)
+            }
+        }
+        .font(.mono(13))
+        .foregroundStyle(Color.theme(isListening ? \.green : isFocused ? \.text : \.muted))
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(isListening ? Color.theme(\.green).opacity(0.2) : isFocused ? Color.theme(\.raised) : .clear)
+        .contextMenu {
+            Menu(Labels.moveToTab) {
+                ForEach(store.tabs.filter { !$0.layout.sessions.contains(sessionID) }) { tab in
+                    Button(store.title(of: tab)) { store.place(sessionID, in: tab.id) }
+                }
+                Button(Labels.newTab) { store.place(sessionID, in: nil) }
+            }
+        }
+    }
+}

@@ -1,0 +1,100 @@
+import SwiftUI
+
+struct SettingsPanel: View {
+    @ObservedObject var screen: SettingsScreen
+    @ObservedObject var settings: SettingsStore
+
+    private static let sessionActions: [ShortcutAction] = [.newSession, .closeSession, .split, .focusLeft, .focusRight, .focusUp, .focusDown]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 24) {
+                Text(Labels.settings)
+                if let note = screen.note { Text(note).foregroundStyle(Color.theme(\.yellow)) }
+                Spacer()
+                KeyAction(keys: "Esc", title: Labels.close) { screen.close() }
+            }
+            // Room for the window buttons.
+            .padding(.leading, 84).padding(.trailing, 24).frame(height: 48)
+            HorizontalLine()
+            ScrollView {
+                HStack(alignment: .top, spacing: 100) {
+                    VStack(spacing: 44) {
+                        SettingSection(title: Labels.translateAndRevise) {
+                            SettingRow(title: Labels.model) {
+                                HStack(spacing: 8) { ForEach(AssistantModel.allCases, id: \.self, content: modelButton) }
+                            }
+                        }
+                        section(Labels.sessions, Self.sessionActions)
+                    }
+                    VStack(spacing: 44) {
+                        SettingSection(title: Labels.tabs) {
+                            ForEach([ShortcutAction.newTab, .nextTab, .previousTab], id: \.self, content: shortcutRow)
+                            SettingRow(title: Labels.openByNumber) { fixedKeys("⌘1 – ⌘9") }
+                            SettingRow(title: Labels.sessionLimit) {
+                                HStack(spacing: 12) {
+                                    stepButton("−", by: -1)
+                                    Text("\(settings.sessionLimit)").frame(width: 24)
+                                    stepButton("+", by: 1)
+                                }
+                            }
+                        }
+                        SettingSection(title: Labels.waitingSessions) {
+                            shortcutRow(.nextWaiting)
+                            SettingRow(title: Labels.openByNumber) { fixedKeys("⌥1 – ⌥9") }
+                        }
+                        section(Labels.tools, [.translate, .settings])
+                        KeyAction(keys: Labels.restore, title: Labels.restoreDetail) { settings.restoreShortcuts() }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .frame(maxWidth: 1500)
+                .padding(48)
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .font(.mono(14))
+        .foregroundStyle(Color.theme(\.text))
+        .background(Color.theme(\.background))
+    }
+
+    private func section(_ title: String, _ actions: [ShortcutAction]) -> some View {
+        SettingSection(title: title) { ForEach(actions, id: \.self, content: shortcutRow) }
+    }
+
+    private func fixedKeys(_ keys: String) -> some View { Text(keys).font(.mono(12)).foregroundStyle(Color.theme(\.dim)) }
+
+    private func stepButton(_ sign: String, by step: Int) -> some View {
+        Button { settings.limitSessions(to: settings.sessionLimit + step) } label: { KeyCap(keys: sign).contentShape(Rectangle()) }
+            .buttonStyle(.plain)
+    }
+
+    private func modelButton(_ model: AssistantModel) -> some View {
+        let isChosen = settings.assistantModel == model
+        return Button { settings.choose(model) } label: {
+            Text(model.title).font(.mono(13)).padding(.horizontal, 12).padding(.vertical, 5)
+                .background(isChosen ? Color.theme(\.raised) : .clear)
+                .border(isChosen ? Color.theme(\.accent) : Color.theme(\.line))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Color.theme(isChosen ? \.text : \.muted))
+    }
+
+    private func shortcutRow(_ action: ShortcutAction) -> some View {
+        Button { screen.record(action) } label: {
+            SettingRow(title: action.title) {
+                if screen.recording == action {
+                    Text(Labels.pressNewKeys).font(.mono(12)).foregroundStyle(Color.theme(\.accent))
+                        .padding(.horizontal, 10).padding(.vertical, 4).border(Color.theme(\.accent))
+                } else if let shortcut = settings.shortcuts[action] {
+                    KeyCap(keys: shortcut.label)
+                } else {
+                    fixedKeys(Labels.none)
+                }
+            }
+            .background(screen.recording == action ? Color.theme(\.raised) : .clear)
+        }
+        .buttonStyle(.plain)
+    }
+}

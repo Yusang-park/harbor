@@ -1,0 +1,63 @@
+import Foundation
+
+/// What Claude Code or Codex shows on its terminal screen.
+public struct ScreenReading: Equatable {
+    public var isWorking = false
+    /// A menu is open and waits for a choice, such as a permission prompt.
+    public var showsChoice = false
+    public var endsWithQuestion = false
+    /// The last sentence of the reply, or the question above a menu.
+    public var note = ""
+    /// The line an agent prints when a reply ends, such as "Worked for 4s · done 7:12 PM". Empty before the first reply.
+    public var finishLine = ""
+
+    public init() {}
+
+    private static let finishPattern = #"^(✻ \S+|[─ ]*Worked) for "#
+    private static let bullets = CharacterSet(charactersIn: "⏺●•■│ \u{00A0}")
+
+    public static func isAgent(command: String, title: String) -> Bool {
+        if ["claude", "codex"].contains(command) { return true }
+        // Claude Code reports its version number as the process name.
+        if command.range(of: #"^\d+\.\d+\.\d+$"#, options: .regularExpression) != nil { return true }
+        return AgentTitle.hasMark(title)
+    }
+
+    public static func read(_ screen: String, title: String) -> ScreenReading {
+        var result = ScreenReading()
+        let lines = screen.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { $0.range(of: #"^[└⎿]\s*Tip:"#, options: .regularExpression) == nil }
+        let tail = Array(lines.reversed().drop { $0.isEmpty }.prefix(24).reversed())
+
+        if let first = tail.firstIndex(where: { $0.range(of: #"^[❯›]\s*\d+\.\s"#, options: .regularExpression) != nil })
+            ?? tail.firstIndex(where: { $0.lowercased().hasPrefix("enter to confirm") }) {
+            result.showsChoice = true
+            let question = tail[..<first].last { $0.hasSuffix("?") } ?? tail[..<first].last { !$0.isEmpty }
+            result.note = question.map(clean) ?? ""
+            return result
+        }
+        if AgentTitle.isWorking(title) || tail.contains(where: { $0.contains("esc to interrupt") }) {
+            result.isWorking = true
+            return result
+        }
+        result.note = lastSentence(lines)
+        result.finishLine = lines.last { $0.range(of: finishPattern, options: .regularExpression) != nil } ?? ""
+        result.endsWithQuestion = result.note.hasSuffix("?")
+        return result
+    }
+
+    private static func lastSentence(_ lines: [String]) -> String {
+        let isRule: (String) -> Bool = { $0.count > 10 && $0.allSatisfy { $0 == "─" } }
+        let finished = lines.lastIndex { $0.range(of: finishPattern, options: .regularExpression) != nil }
+        let recap = lines.lastIndex { $0.hasPrefix("※ recap") }
+        let rules = lines.indices.filter { isRule(lines[$0]) }
+        let prompt = lines.lastIndex { $0.hasPrefix("› ") }
+        guard let end = finished ?? recap ?? rules.dropLast().last ?? prompt else { return "" }
+        let paragraph = lines[..<end].reversed().drop { $0.isEmpty }.prefix { !$0.isEmpty }.reversed()
+        let text = clean(paragraph.joined(separator: " "))
+        let sentences = text.replacingOccurrences(of: #"(?<=[.?!])\s+"#, with: "\n", options: .regularExpression)
+        return sentences.components(separatedBy: "\n").last { !$0.isEmpty } ?? ""
+    }
+
+    private static func clean(_ line: String) -> String { line.trimmingCharacters(in: bullets) }
+}

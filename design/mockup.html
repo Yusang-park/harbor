@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>Harbor mockup</title>
+<style>
+:root{--bg:#292a44;--deep:#222339;--line:#3b3c5c;--lift:#33345290;--on:#3a3b5e;--fg:#e8e6ed;--mute:#a3a2c4;--dim:#7f7fa8;
+--violet:#b89bf9;--mint:#04dbb5;--amber:#f2c46d;--rust:#ee8a68;--blue:#7aa5ff;--pad:20px}
+*{box-sizing:border-box;margin:0}
+body{height:100vh;overflow:hidden;background:var(--bg);color:var(--fg);font:13px/1.5 "JetBrains Mono","SF Mono",Menlo,"Apple SD Gothic Neo",monospace;display:grid;grid-template-rows:38px 36px 1fr auto}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
+button:focus-visible{outline:2px solid var(--violet);outline-offset:-2px}
+kbd{font:inherit;font-size:11px;color:var(--dim)}
+.modes{display:flex;align-items:stretch;background:var(--deep);padding-left:84px;position:relative}
+.lights{position:absolute;left:16px;top:13px;display:flex;gap:8px}.lights i{width:12px;height:12px;border-radius:50%;background:#4a4b6c}
+.modes button{padding:0 16px;display:flex;gap:9px;align-items:center;color:var(--mute)}
+.modes button[aria-selected=true]{color:var(--fg);background:var(--bg)}
+.modes button[aria-selected=true] kbd{color:var(--violet)}
+.usage{margin-left:auto;display:flex;gap:22px;align-items:center;padding-right:var(--pad);color:var(--mute);font-size:12px}
+.usage span{display:flex;gap:8px;align-items:center}.meter{width:64px;height:4px;background:var(--on)}.meter i{display:block;height:100%;background:var(--violet)}.meter i.hot{background:var(--amber)}
+.tabs{display:flex;border-bottom:1px solid var(--line);min-width:0}
+.tabs button{flex:1 1 0;min-width:0;max-width:300px;padding:0 14px;display:flex;gap:9px;align-items:center;color:var(--mute);border-right:1px solid var(--line)}
+.tabs button b{font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.tabs button[aria-selected=true]{color:var(--fg);background:var(--on)}
+.tabs .note{padding:0 var(--pad);align-self:center;color:var(--mute)}
+main{min-height:0;overflow:hidden;position:relative}
+section{height:100%;display:none}section.show{display:block}section.show.split{display:grid}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;background:#55567a}.dot.work{background:none;border:2px solid var(--mint);border-right-color:transparent;animation:s 1s linear infinite;width:10px;height:10px}
+.dot.ask{background:var(--amber)}.dot.done{background:var(--mint)}.dot.fail{background:var(--rust)}
+@keyframes s{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){.dot.work{animation:none}}
+.term{padding:18px var(--pad);height:100%;overflow:auto;font-size:14px;line-height:1.62;white-space:pre-wrap}
+.term .u{background:var(--on);display:block;padding:3px 10px;margin:0 -10px 14px}.term .g{color:var(--mint)}.term .d{color:var(--dim)}.term .a{color:var(--amber)}.term .v{color:var(--violet)}
+.box{border:1px solid var(--dim);padding:8px 12px;margin-top:18px;max-width:1100px}
+.cur{display:inline-block;width:9px;height:18px;background:var(--violet);vertical-align:-4px}
+.split{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+.col{overflow:auto;min-height:0;padding:14px 0}.col+.col{border-left:1px solid var(--line);padding:22px 28px}
+.row{width:100%;display:grid;gap:14px;align-items:center;padding:10px var(--pad)}
+.auto .row{grid-template-columns:10px minmax(0,1.1fr) minmax(0,1.3fr) 120px 110px}
+.long .row{grid-template-columns:10px minmax(0,1fr) minmax(0,1.5fr) 90px 100px;padding-block:14px}
+.row>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .m{color:var(--mute)}.row .r{text-align:right;color:var(--mute)}
+.row:hover{background:var(--lift)}.row[aria-selected=true]{background:var(--on)}
+.head{color:var(--dim);font-size:12px;padding-block:4px 8px!important}.head:hover{background:none}
+h2{font-size:18px;font-weight:600;line-height:1.4;text-wrap:balance;margin-bottom:4px}.meta{color:var(--mute);margin-bottom:22px}
+.report{max-width:60ch;line-height:1.75}.report p{margin-bottom:12px}
+.acts{display:flex;gap:10px;margin-top:26px}.acts button{padding:7px 14px;border:1px solid var(--dim);display:flex;gap:10px}.acts .main{background:var(--violet);color:#1d1830;border-color:var(--violet)}.acts .main kbd{color:#43356e}
+.todo{grid-template-columns:minmax(0,380px) minmax(0,1fr)}.todo .row{grid-template-columns:14px 64px minmax(0,1fr) 52px}
+.check{width:13px;height:13px;border:1.5px solid var(--dim)}.check.prog{border-color:var(--amber);background:linear-gradient(90deg,var(--amber) 50%,transparent 50%)}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));height:100%}.col.cal{padding:0!important}
+.day{border-right:1px solid var(--line);padding:14px 10px}.day:last-child{border:0}.day.now{background:var(--lift)}.day header{color:var(--mute);margin-bottom:14px}.day.now header{color:var(--violet)}
+.ev{font-size:12px;line-height:1.45;padding:6px 8px;margin-bottom:8px;background:var(--on);overflow-wrap:anywhere}.ev small{display:block;color:var(--mute);font-size:11px}.ev.bot{background:none;border:1px dashed var(--dim)}
+.dock{background:var(--deep);border-top:1px solid var(--line);display:flex;align-items:stretch;height:58px}
+.dock .sum{padding:0 18px 0 var(--pad);display:flex;flex-direction:column;justify-content:center;color:var(--amber);flex:none}.dock .sum kbd{color:var(--mute)}
+.dock button{flex:1 1 0;min-width:0;max-width:360px;padding:8px 14px;border-left:1px solid var(--line);display:grid;grid-template-columns:10px minmax(0,1fr) auto;column-gap:10px;align-items:center}
+.dock button b{font-weight:400}.dock button small{grid-column:2/4;color:var(--mute);font-size:12px}.dock b,.dock small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dock button:hover{background:var(--lift)}.dock button[aria-selected=true]{background:var(--on)}
+.dock .empty{align-self:center;color:var(--mute);padding-left:var(--pad)}
+</style></head><body>
+<nav class="modes" role="tablist"><span class="lights"><i></i><i></i><i></i></span><span id="modes" style="display:flex"></span>
+<div class="usage"><span>Claude 5시간 <span class="meter"><i style="width:62%"></i></span>62%</span><span>주간 <span class="meter"><i class="hot" style="width:81%"></i></span>81%</span><span>Codex <span class="meter"><i style="width:24%"></i></span>24%</span></div></nav>
+<nav class="tabs" id="tabs"></nav>
+<main>
+<section id="v0"><div class="term" id="term"></div></section>
+<section id="v1" class="split auto"><div class="col" id="autos"></div><div class="col" id="autoDetail"></div></section>
+<section id="v2" class="long"><div class="col" id="longs"></div></section>
+<section id="v3" class="split todo"><div class="col" id="todos"></div><div class="col cal"><div class="week" id="week"></div></div></section>
+</main>
+<footer class="dock" id="dock"></footer>
+<script>
+const $=id=>document.getElementById(id), sel=(a,b)=>`aria-selected="${a===b}"`;
+const modes=['세션','오토메이션','장기','할 일'];
+const sessions=[
+ {t:'React Native에서 링X 전환',s:'work',q:'안드로이드 빌드까지 확인해줘',body:'<span class="g">●</span> 안드로이드 빌드를 돌리고 있습니다.\n\n  <span class="d">Bash(./gradlew assembleRelease)</span>\n  <span class="d">└ 412개 중 287개 완료</span>\n\n<span class="v">✻ 빌드 중… (2분 14초)</span>'},
+ {t:'스템 분리 로딩 퍼센트',s:'ask',need:'A안과 B안 중 어느 쪽으로 할까요?',ago:'4분',q:'퍼센트가 잘 안 보여. 고쳐줘',body:'<span class="g">●</span> 두 가지로 만들어 보았습니다.\n\n  <span class="a">A</span>  파형 위에 큰 숫자로 표시\n  <span class="a">B</span>  버튼 안에 막대와 숫자로 표시\n\n<span class="a">A안과 B안 중 어느 쪽으로 할까요?</span>'},
+ {t:'PR #1373 변경 내용',s:'done',need:'리뷰 완료. 고칠 곳 2건',ago:'11분',q:'이 PR 리뷰해줘',body:'<span class="g">●</span> 리뷰를 마쳤습니다. 고칠 곳은 2건입니다.\n\n  1. 재시도할 때 작업이 두 번 등록됩니다.\n  2. 취소한 작업의 임시 파일이 남습니다.'},
+ {t:'harbor',s:'idle',q:'',body:'<span class="g">~/code/harbor</span>\n<span class="v">❯</span> '},
+ {t:'PDF 생성 기능 통합',s:'ask',need:'파일 삭제 권한이 필요합니다',ago:'26분',q:'예전 생성기 정리해줘',body:'<span class="g">●</span> 쓰이지 않는 파일 3개를 찾았습니다.\n\n  <span class="d">Bash(git rm src/pdf/legacy/*)</span>\n\n<span class="a">이 명령을 실행할까요?</span>\n  ❯ 1. 예\n    2. 아니요'}];
+const autos=[
+ {n:'Suno Checker 스토어 심사 확인',r:'심사 통과, 출시 대기',s:'done',w:'매일 09:00',l:'오늘 09:00',d:['1.2.0 버전이 심사를 통과했습니다. 아직 출시 버튼은 누르지 않았습니다.','출시하려면 세션을 열어 확인해 주세요.']},
+ {n:'Meta 앱 심사 확인',r:'추가 서류 요청됨',s:'ask',w:'매일 10:00',l:'오늘 10:00',d:['Meta가 화면 녹화 영상을 추가로 요청했습니다. 기한은 12월 27일입니다.']},
+ {n:'Mixmorrow 구글 색인',r:'변화 없음',s:'idle',w:'월요일 08:00',l:'12월 14일',d:['색인된 페이지는 지난주와 같습니다.']},
+ {n:'Kalshi 일일 예측',r:'실행 중',s:'work',w:'매일 18:00',l:'지금',d:['백그라운드에서 실행 중입니다. 끝나면 결과가 여기에 표시됩니다.']},
+ {n:'arXiv 추천인 확인',r:'로그인 만료로 실패',s:'fail',w:'금요일 10:30',l:'12월 18일',d:['arXiv 로그인이 만료되어 확인하지 못했습니다.']}];
+const longs=[['work','예측 시장 연구','빌보드 모델 4차 백테스트 진행 중','18일째','지금'],['idle','SunoChecker Lyria 학습','데이터 정제 완료, 다음은 학습 설정','9일째','3시간 전'],['ask','스템 분리 모델 비교','청취 평가 기준 확인 필요','6일째','어제'],['idle','온디바이스 음성 인식 조사','후보 3개로 압축','3일째','2일 전']];
+const todos=[['prog','NEX-59','Meta 심사 영상 제출','12/22'],['','NEX-67','가격 전환 코드 제거','12/23'],['','NEX-71','스템 분리 퍼센트 표시','12/21'],['prog','NEX-74','PR #1373 수정 반영','12/21'],['','NEX-80','앱 아이콘 정리',''],['','NEX-82','출시 노트 작성','12/24']];
+const week=[['일 20',[['b','18:00','Kalshi 예측']]],['월 21',[['','NEX-71','스템 분리 퍼센트 표시'],['','NEX-74','PR #1373 수정 반영'],['b','08:00','구글 색인']]],['화 22',[['','NEX-59','Meta 심사 영상 제출'],['b','10:00','Meta 심사 확인']]],['수 23',[['','NEX-67','가격 전환 코드 제거']]],['목 24',[['','NEX-82','출시 노트 작성']]],['금 25',[['b','10:30','arXiv 확인']]],['토 26',[]]];
+let mode=+(new URLSearchParams(location.search).get('m')||0),tab=0,auto=0,todo=0,long=0;
+const waiting=()=>sessions.map((x,i)=>({...x,i,k:'s'})).filter(x=>x.need).concat(autos.map((x,i)=>({t:x.n,s:x.s,need:x.r,ago:x.l.replace('오늘 ',''),i,k:'a'})).filter(x=>['ask','done','fail'].includes(x.s)));
+const row=(c,on,f,h)=>`<button class="row ${c}" ${sel(true,on)} onclick="${f}">${h}</button>`;
+function draw(){
+ $('modes').innerHTML=modes.map((m,i)=>`<button role="tab" ${sel(i,mode)} onclick="go(${i})">${m}<kbd>⌃${i+1}</kbd></button>`).join('');
+ const notes=['','5개 중 1개 실행 중','진행 중인 장기 세션 4개','Linear · 이번 주'];
+ $('tabs').innerHTML=mode?`<span class="note">${notes[mode]}</span>`:sessions.map((s,i)=>`<button role="tab" ${sel(i,tab)} onclick="tab=${i};draw()"><span class="dot ${s.s}"></span><b>${s.t}</b><kbd>⌘${i+1}</kbd></button>`).join('');
+ [0,1,2,3].forEach(i=>$('v'+i).classList.toggle('show',i===mode));
+ const s=sessions[tab];$('term').innerHTML=(s.q?`<span class="u">❯ ${s.q}</span>`:'')+s.body+(s.q?`<div class="box">❯ <span class="cur"></span></div>`:'<span class="cur"></span>');
+ $('autos').innerHTML='<div class="row head"><span></span><span>이름</span><span>결과</span><span>일정</span><span class="r">마지막 실행</span></div>'+autos.map((a,i)=>row('',i===auto,`auto=${i};draw()`,`<span class="dot ${a.s}"></span><span>${a.n}</span><span class="m">${a.r}</span><span class="m">${a.w}</span><span class="r">${a.l}</span>`)).join('');
+ const a=autos[auto];$('autoDetail').innerHTML=`<h2>${a.n}</h2><div class="meta">${a.w} · 마지막 실행 ${a.l}</div><div class="report">${a.d.map(p=>`<p>${p}</p>`).join('')}</div><div class="acts"><button class="main">세션 열기 <kbd>↩</kbd></button><button onclick="autos[auto].s='idle';draw()">무시 <kbd>X</kbd></button><button>지금 실행 <kbd>R</kbd></button></div>`;
+ $('longs').innerHTML='<div class="row head"><span></span><span>이름</span><span>현재 상태</span><span>기간</span><span class="r">마지막 활동</span></div>'+longs.map((l,i)=>row('',i===long,`long=${i};draw()`,`<span class="dot ${l[0]}"></span><span>${l[1]}</span><span class="m">${l[2]}</span><span class="m">${l[3]}</span><span class="r">${l[4]}</span>`)).join('');
+ $('todos').innerHTML=todos.map((t,i)=>row('',i===todo,`todo=${i};draw()`,`<span class="check ${t[0]}"></span><span class="m">${t[1]}</span><span>${t[2]}</span><span class="r">${t[3]}</span>`)).join('');
+ $('week').innerHTML=week.map((d,i)=>`<div class="day ${i?'':'now'}"><header>${d[0]}</header>${d[1].map(e=>`<div class="ev ${e[0]&&'bot'}"><small>${e[1]}</small>${e[2]}</div>`).join('')}</div>`).join('');
+ const w=waiting();$('dock').innerHTML=w.length?`<div class="sum"><span>대기 ${w.length}</span><kbd>⌘J 다음</kbd></div>`+w.map((x,i)=>`<button ${sel(true,x.k==='s'?mode===0&&x.i===tab:mode===1&&x.i===auto)} onclick="jump(${i})"><span class="dot ${x.s}"></span><b>${x.t}</b><kbd>⌥${i+1}</kbd><small>${x.need} · ${x.ago}</small></button>`).join(''):'<span class="empty">대기 중인 세션 없음</span>';
+}
+function go(i){mode=i;draw()}
+function jump(i){const x=waiting()[i];if(!x)return;if(x.k==='s'){mode=0;tab=x.i}else{mode=1;auto=x.i}draw()}
+let at=-1;addEventListener('keydown',e=>{
+ const n=+(e.code.match(/^Digit(\d)$/)||[])[1];
+ if(e.ctrlKey&&n>=1&&n<=4)go(n-1);else if(e.altKey&&n)jump(n-1);
+ else if(e.metaKey&&n&&sessions[n-1]){mode=0;tab=n-1;draw()}
+ else if((e.metaKey||e.ctrlKey)&&e.code==='KeyJ'){at=(at+1)%waiting().length;jump(at)}
+ else if(mode&&(e.code==='ArrowDown'||e.code==='ArrowUp')){const d=e.code==='ArrowDown'?1:-1;if(mode===1)auto=(auto+d+autos.length)%autos.length;if(mode===2)long=(long+d+longs.length)%longs.length;if(mode===3)todo=(todo+d+todos.length)%todos.length;draw()}
+ else if(mode===1&&e.code==='KeyX'){autos[auto].s='idle';draw()}
+ else return;e.preventDefault()});
+draw();
+</script></body></html>

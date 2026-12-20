@@ -1,0 +1,379 @@
+import AppKit
+import HarborCore
+
+/// Tabs, sessions and their live status.
+@MainActor
+final class WorkspaceStore: ObservableObject {
+    struct Waiting: Identifiable, Equatable {
+        let id: String
+        let title: String
+        let note: String
+        let status: SessionStatus
+        let since: Date
+    }
+
+    @Published private(set) var tabs: [WorkTab] = []
+    @Published private(set) var sessions: [String: Session] = [:]
+    @Published private(set) var selectedTabID = ""
+    @Published private(set) var focusedID: String?
+    @Published private(set) var statuses: [String: SessionStatus] = [:]
+    @Published private(set) var liveTitles: [String: String] = [:]
+    @Published private(set) var waiting: [Waiting] = []
+    @Published var voiceTargetID: String?
+    /// Sessions with an open menu, such as a permission question.
+    private(set) var choosing: Set<String> = []
+
+    /// The visible sessions or their places changed.
+    var onLayoutChange: () -> Void = {}
+    var onFocusChange: () -> Void = {}
+    /// Show a waiting session above the current tab.
+    var onPeek: (String) -> Void = { _ in }
+    var onRemove: (String) -> Void = { _ in }
+
+    /// How many sessions gather in a tab before the project gets another one.
+    var sessionLimit = { TabLayout.columnCount }
+
+    private let queue = DispatchQueue(label: "harbor.poll")
+    private let finder = ConversationFinder()
+    private var timer: Timer?
+    private var readSessions: Set<String> = []
+    private var agents: Set<String> = []
+    private var finishLines: [String: String] = [:]
+    /// Reopened conversations show old replies first. Those are not news.
+    private var reopened: Set<String> = []
+    private var awake: NSObjectProtocol?
+
+    var selectedTab: WorkTab { tabs.first { $0.id == selectedTabID }! }
+    var focused: Session? { focusedID.flatMap { sessions[$0] } }
+    private var selectedIndex: Int { tabs.firstIndex { $0.id == selectedTabID }! }
+
+    func title(of id: String) -> String {
+        if let name = sessions[id]?.customName { return name }
+        if let title = liveTitles[id] { return title }
+        return Labels.newSession
+    }
+
+    func title(of tab: WorkTab) -> String {
+        if let name = tab.customName { return name }
+        if let project = tab.project {
+            let name = project == NSHomeDirectory() ? Labels.home : URL(filePath: project).lastPathComponent
+            let number = tabs.filter { $0.project == project && $0.customName == nil }.firstIndex { $0.id == tab.id }!
+            return number == 0 ? name : "\(name) \(number + 1)"
+        }
+        guard let first = tab.layout.sessions.first, let session = sessions[first] else { return Labels.newTab }
+        return URL(filePath: session.folder).lastPathComponent
+    }
+
+    func status(of tab: WorkTab) -> SessionStatus { .summary(tab.layout.sessions.compactMap { statuses[$0] }) }
+
+    // MARK: Tabs
+
+    func addTab() {
+        let folder = currentFolder
+        let tab = WorkTab.make()
+        tabs.append(tab)
+        selectedTabID = tab.id
+        addSession(in: folder)
+    }
+
+    func selectTab(_ id: String) {
+        guard id != selectedTabID else { return }
+        selectedTabID = id
+        focusedID = selectedTab.layout.sessions.first
+        changed()
+    }
+
+    func selectTab(index: Int) {
+        guard tabs.indices.contains(index) else { return }
+        selectTab(tabs[index].id)
+    }
+
+    func stepTab(by offset: Int) { selectTab(index: (selectedIndex + offset + tabs.count) % tabs.count) }
+
+    func renameTab(_ id: String, to name: String) {
+        guard let index = tabs.firstIndex(where: { $0.id == id }) else { return }
+        tabs[index].customName = name.isEmpty ? nil : name
+        save()
+    }
+
+    // MARK: Sessions
+
+    private var currentFolder: String { focused?.folder ?? NSHomeDirectory() }
+
+    /// Fills the first free slot of this tab. When the tab is full, the project's next tab takes it.
+    func addSession(in folder: String? = nil) {
+        let session = Session.make(in: folder ?? currentFolder)
+        sessions[session.id] = session
+        let index = hasRoom(selectedTab) ? selectedIndex : indexOfTab(for: ProjectFolder.root(of: session.folder))
+        tabs[index].layout.append(session.id)
+        selectedTabID = tabs[index].id
+        focusedID = session.id
+        changed()
+    }
+
+    // MARK: Sorting by project
+
+    private func hasRoom(_ tab: WorkTab) -> Bool { tab.layout.sessions.count < sessionLimit() }
+
+    /// The project's tab with room, or a new one placed after the project's other tabs.
+    private func indexOfTab(for project: String) -> Int {
+        if let index = tabs.firstIndex(where: { $0.project == project && hasRoom($0) }) { return index }
+        var tab = WorkTab.make()
+        tab.project = project
+        let position = tabs.lastIndex { $0.project == project }.map { $0 + 1 } ?? tabs.count
+        tabs.insert(tab, at: position)
+        return position
+    }
+
+    /// Called when an agent starts. Sessions moved by hand and tabs named by hand are left alone.
+    private func sort(_ id: String) {
+        guard let session = sessions[id], session.isPlaced != true,
+              let current = tabs.firstIndex(where: { $0.layout.sessions.contains(id) }), tabs[current].customName == nil else { return }
+        let project = ProjectFolder.root(of: session.folder)
+        guard tabs[current].project != project else { return }
+        let isAlone = tabs[current].layout.sessions.count == 1
+        if tabs[current].project == nil || isAlone, !tabs.contains(where: { $0.project == project && hasRoom($0) }) {
+            tabs[current].project = project
+            return save()
+        }
+        move(id, to: tabs[indexOfTab(for: project)].id)
+    }
+
+    /// Moves a session by hand. Without a tab, it gets a new one.
+    func place(_ id: String, in tabID: String?) {
+        sessions[id]!.isPlaced = true
+        if let tabID { return move(id, to: tabID) }
+        let tab = WorkTab.make()
+        tabs.append(tab)
+        move(id, to: tab.id)
+    }
+
+    private func move(_ id: String, to tabID: String) {
+        guard let source = tabs.firstIndex(where: { $0.layout.sessions.contains(id) }), tabs[source].id != tabID,
+              let target = tabs.firstIndex(where: { $0.id == tabID }), tabs[target].layout.append(id) else { return NSSound.beep() }
+        let wasShown = focusedID == id
+        tabs[source].layout.remove(id)
+        if tabs[source].layout.sessions.isEmpty {
+            if tabs[source].id == selectedTabID { selectedTabID = tabID }
+            tabs.remove(at: source)
+        }
+        // The cursor follows the session it was in.
+        if wasShown { selectedTabID = tabID }
+        changed()
+    }
+
+    func splitFocused() {
+        guard let focused else { return addSession() }
+        let session = Session.make(in: focused.folder)
+        guard tabs[selectedIndex].layout.split(focused.id, adding: session.id) else { return NSSound.beep() }
+        sessions[session.id] = session
+        focusedID = session.id
+        changed()
+    }
+
+    func rename(_ id: String, to name: String) {
+        sessions[id]?.customName = name.isEmpty ? nil : name
+        save()
+    }
+
+    /// Ends the session's processes and frees its slot.
+    func close(_ id: String) {
+        Tmux.run(["kill-session", "-t", "=" + id])
+        remove(id)
+    }
+
+    func remove(_ id: String) {
+        guard sessions[id] != nil, let tabIndex = tabs.firstIndex(where: { $0.layout.sessions.contains(id) }) else { return }
+        let position = tabs[tabIndex].layout.sessions.firstIndex(of: id)!
+        tabs[tabIndex].layout.remove(id)
+        sessions[id] = nil
+        statuses[id] = nil
+        liveTitles[id] = nil
+        waiting.removeAll { $0.id == id }
+        onRemove(id)
+        let left = tabs[tabIndex].layout.sessions
+        if focusedID == id { focusedID = left.isEmpty ? nil : left[min(position, left.count - 1)] }
+        if left.isEmpty, tabs.count > 1 {
+            let wasSelected = tabs[tabIndex].id == selectedTabID
+            tabs.remove(at: tabIndex)
+            if wasSelected {
+                selectedTabID = tabs[min(tabIndex, tabs.count - 1)].id
+                focusedID = selectedTab.layout.sessions.first
+            }
+        }
+        changed()
+    }
+
+    // MARK: Focus
+
+    func focus(_ id: String) {
+        guard id != focusedID else { return }
+        focusedID = id
+        settle(id)
+        save()
+        onFocusChange()
+    }
+
+    func moveFocus(_ direction: TabLayout.Direction) {
+        guard let focusedID, let next = selectedTab.layout.neighbor(of: focusedID, direction) else { return }
+        focus(next)
+    }
+
+    /// Shows a session wherever it is.
+    func open(_ id: String) {
+        guard let tab = tabs.first(where: { $0.layout.sessions.contains(id) }) else { return }
+        selectedTabID = tab.id
+        focusedID = id
+        settle(id)
+        changed()
+    }
+
+    func openWaiting(index: Int) {
+        guard waiting.indices.contains(index) else { return }
+        openWaiting(waiting[index].id)
+    }
+
+    func openWaiting(_ id: String) {
+        onPeek(id)
+        settle(id)
+    }
+
+    /// Puts the cursor back after a waiting session was shown.
+    func returnFocus(to id: String?) {
+        focusedID = id.flatMap { selectedTab.layout.sessions.contains($0) ? $0 : nil } ?? selectedTab.layout.sessions.first
+        save()
+        onFocusChange()
+    }
+
+    func openNextWaiting() {
+        guard !waiting.isEmpty else { return }
+        let current = waiting.firstIndex { $0.id == focusedID }
+        openWaiting(index: current.map { ($0 + 1) % waiting.count } ?? 0)
+    }
+
+    func dismissWaiting(_ id: String) {
+        statuses[id] = .idle
+        waiting.removeAll { $0.id == id }
+    }
+
+    /// Looking at a finished session takes it off the waiting bar.
+    private func settle(_ id: String) {
+        if statuses[id] == .done { dismissWaiting(id) }
+    }
+
+    private func changed() {
+        save()
+        onLayoutChange()
+        onFocusChange()
+    }
+
+    // MARK: Live state
+
+    private struct Live { let pane: PaneSnapshot; let reading: ScreenReading; let conversation: Conversation?; let isAgent: Bool }
+
+    func startPolling() {
+        // macOS slows down apps whose windows are covered, which would delay the waiting bar.
+        awake = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Watching agent sessions")
+        refresh()
+        timer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refresh() }
+        }
+        timer?.tolerance = 0.3
+    }
+
+    func refresh() {
+        queue.async { [weak self, finder] in
+            let panes = PaneSnapshot.parse(Tmux.panes().output).filter(\.isActive)
+            let agents = panes.filter { ScreenReading.isAgent(command: $0.command, title: $0.title) }
+            let screens = Tmux.screens(of: agents.map(\.paneID))
+            let conversations = finder.conversations(in: agents)
+            let live = panes.map { pane in
+                Live(pane: pane, reading: screens[pane.paneID].map { ScreenReading.read($0, title: pane.title) } ?? ScreenReading(),
+                     conversation: conversations[pane.terminal],
+                     isAgent: screens[pane.paneID] != nil)
+            }
+            DispatchQueue.main.async { self?.apply(live) }
+        }
+    }
+
+    private func apply(_ live: [Live]) {
+        var nextStatuses: [String: SessionStatus] = [:]
+        choosing = Set(live.filter(\.reading.showsChoice).map(\.pane.session))
+        var nextTitles: [String: String] = [:]
+        var nextWaiting = waiting
+        var nextSessions = sessions
+        var started: [String] = []
+        for item in live where sessions[item.pane.session] != nil {
+            let id = item.pane.session
+            nextSessions[id]!.folder = item.pane.path
+            if item.isAgent, agents.insert(id).inserted { started.append(id) }
+            if !item.isAgent { agents.remove(id) }
+            // An agent that is still starting has no conversation yet. Keep the saved one until it does.
+            if item.conversation != nil || !item.isAgent { nextSessions[id]!.conversation = item.conversation }
+            // A question already on screen when Harbor opens still waits for its answer.
+            let isFirstLook = !item.reading.note.isEmpty && readSessions.insert(id).inserted
+            let status: SessionStatus = isFirstLook && item.reading.endsWithQuestion ? .ask : .next(from: finishedSinceLastLook(id, item) ? .working : statuses[id, default: .idle], reading: item.reading,
+                                            isFocused: NSApp.isActive && focusedID == id)
+            nextStatuses[id] = status
+            nextTitles[id] = displayTitle(item.pane)
+            let position = nextWaiting.firstIndex { $0.id == id }
+            guard status.isWaiting else { position.map { _ = nextWaiting.remove(at: $0) }; continue }
+            let since = position.map { nextWaiting[$0].since } ?? Date()
+            let entry = Waiting(id: id, title: sessions[id]?.customName ?? nextTitles[id]!, note: item.reading.note, status: status, since: since)
+            if let position { nextWaiting[position] = entry } else { nextWaiting.append(entry) }
+        }
+        nextWaiting.removeAll { nextStatuses[$0.id] == nil }
+        if nextSessions != sessions { sessions = nextSessions; save() }
+        if nextStatuses != statuses { statuses = nextStatuses }
+        if nextTitles != liveTitles { liveTitles = nextTitles }
+        if nextWaiting != waiting { waiting = nextWaiting }
+        started.forEach(sort)
+    }
+
+    /// Catches replies that started and ended between two looks at the screen.
+    private func finishedSinceLastLook(_ id: String, _ item: Live) -> Bool {
+        let line = item.reading.finishLine
+        guard item.isAgent, !item.reading.isWorking, !item.reading.showsChoice, line != finishLines[id] else { return false }
+        if reopened.contains(id) {
+            if line.isEmpty { return false }
+            reopened.remove(id)
+            finishLines[id] = line
+            return false
+        }
+        finishLines[id] = line
+        return !line.isEmpty
+    }
+
+    /// tmux reports the host name until a program sets a title.
+    private func displayTitle(_ pane: PaneSnapshot) -> String {
+        let title = AgentTitle.withoutFolder(AgentTitle.clean(pane.title), path: pane.path)
+        let isHostName = title == ProcessInfo.processInfo.hostName || title.hasSuffix(".local")
+        guard title.isEmpty || isHostName else { return title }
+        return ScreenReading.isAgent(command: pane.command, title: pane.title) ? Labels.agent : pane.command
+    }
+
+    // MARK: Storage
+
+    private struct Saved: Codable { var tabs: [WorkTab]; var sessions: [Session]; var selectedTabID: String; var focusedID: String? }
+
+    func load() {
+        do {
+            try FileManager.default.createDirectory(at: Paths.support, withIntermediateDirectories: true)
+            if FileManager.default.fileExists(atPath: Paths.workspace.path) {
+                let saved = try JSONDecoder().decode(Saved.self, from: Data(contentsOf: Paths.workspace))
+                tabs = saved.tabs
+                sessions = Dictionary(uniqueKeysWithValues: saved.sessions.map { ($0.id, $0) })
+                selectedTabID = saved.selectedTabID
+                focusedID = saved.focusedID
+                reopened = Set(saved.sessions.filter { $0.conversation != nil }.map(\.id))
+            }
+        } catch { NSLog("Harbor could not read the saved workspace: \(error)") }
+        if !tabs.contains(where: { $0.id == selectedTabID }) { addTab() }
+    }
+
+    private func save() {
+        let saved = Saved(tabs: tabs, sessions: Array(sessions.values), selectedTabID: selectedTabID, focusedID: focusedID)
+        do { try JSONEncoder().encode(saved).write(to: Paths.workspace, options: .atomic) }
+        catch { NSLog("Harbor could not save the workspace: \(error)") }
+    }
+}

@@ -1,0 +1,68 @@
+import XCTest
+@testable import HarborCore
+
+final class ScreenReadingTests: XCTestCase {
+    private let rule = String(repeating: "─", count: 40)
+
+    private func claude(_ reply: String, footer: String = "⏵⏵ auto mode on") -> String {
+        "\(reply)\n\n✻ Crunched for 5m 12s · done 6:06 PM\n\n※ recap: something else.\n\(rule)\n❯ \n\(rule)\n  \(footer)\n"
+    }
+
+    func testQuestionAtTheEndOfAReply() {
+        let reading = ScreenReading.read(claude("⏺ 정리했습니다.\n\n  이 두 가지도 이어서\n  처리할까요?"), title: "✳ 작업")
+        XCTAssertTrue(reading.endsWithQuestion)
+        XCTAssertEqual(reading.note, "이 두 가지도 이어서 처리할까요?")
+    }
+
+    func testFinishedReplyKeepsItsLastSentence() {
+        let reading = ScreenReading.read(claude("⏺ 첫 문장입니다. 배포까지 끝났습니다."), title: "✳ 작업")
+        XCTAssertFalse(reading.endsWithQuestion)
+        XCTAssertEqual(reading.note, "배포까지 끝났습니다.")
+        XCTAssertEqual(reading.finishLine, "✻ Crunched for 5m 12s · done 6:06 PM")
+    }
+
+    func testCodexReplyIsReadAboveItsTimeLine() {
+        let reading = ScreenReading.read("› Check it\n\n• 확인했습니다. 이어서 할까요?\n  └ Tip: Use ^x p to open presets.\n\n  Worked for 2s • 7:13 PM\n\n› Ask Codex to do anything\n\n  Context 99% left", title: "x")
+        XCTAssertEqual(reading.note, "이어서 할까요?")
+        XCTAssertTrue(reading.endsWithQuestion)
+    }
+
+    func testCodexTitleLosesItsFolder() {
+        XCTAssertEqual(AgentTitle.withoutFolder("Fix login | app", path: "/a/app"), "Fix login")
+        XCTAssertEqual(AgentTitle.withoutFolder("Fix login | app", path: "/a/web"), "Fix login | app")
+    }
+
+    func testWorkingFromFooterOrTitle() {
+        XCTAssertTrue(ScreenReading.read(claude("⏺ 보는 중", footer: "auto mode on · esc to interrupt"), title: "").isWorking)
+        XCTAssertTrue(ScreenReading.read("", title: "⠹ 작업").isWorking)
+    }
+
+    func testPermissionMenuIsAChoice() {
+        let reading = ScreenReading.read("Bash command\n git rm a\n\nDo you want to proceed?\n❯ 1. Yes\n  2. No\n\nEsc to cancel", title: "✳ 작업")
+        XCTAssertTrue(reading.showsChoice)
+        XCTAssertEqual(reading.note, "Do you want to proceed?")
+    }
+
+    func testTrustScreenIsAChoice() {
+        XCTAssertTrue(ScreenReading.read("Trust this folder?\n ❯ No, exit\n   Yes\n enter to confirm · esc to cancel", title: "").showsChoice)
+    }
+
+    func testAgentProcessNames() {
+        XCTAssertTrue(ScreenReading.isAgent(command: "2.1.353", title: ""))
+        XCTAssertTrue(ScreenReading.isAgent(command: "codex", title: ""))
+        XCTAssertFalse(ScreenReading.isAgent(command: "zsh", title: "host.local"))
+    }
+
+    func testStatusTransitions() {
+        var working = ScreenReading(); working.isWorking = true
+        var question = ScreenReading(); question.endsWithQuestion = true
+        let finished = ScreenReading()
+        XCTAssertEqual(SessionStatus.next(from: .working, reading: finished, isFocused: false), .done)
+        XCTAssertEqual(SessionStatus.next(from: .working, reading: finished, isFocused: true), .idle)
+        XCTAssertEqual(SessionStatus.next(from: .done, reading: finished, isFocused: true), .idle)
+        XCTAssertEqual(SessionStatus.next(from: .working, reading: question, isFocused: true), .ask)
+        XCTAssertEqual(SessionStatus.next(from: .ask, reading: question, isFocused: true), .ask)
+        XCTAssertEqual(SessionStatus.next(from: .ask, reading: working, isFocused: false), .working)
+        XCTAssertEqual(SessionStatus.next(from: .idle, reading: question, isFocused: false), .idle)
+    }
+}

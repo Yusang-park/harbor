@@ -1,0 +1,43 @@
+import AppKit
+
+enum ShortcutAction: String, Codable, CaseIterable {
+    case newSession, closeSession, split, newTab, nextTab, previousTab
+    case focusLeft, focusRight, focusUp, focusDown
+    case nextWaiting, translate, settings
+
+    var title: String {
+        switch self {
+        case .newSession: Labels.newSession
+        case .closeSession: Labels.closeSession
+        case .split: Labels.split
+        case .newTab: Labels.newTab
+        case .nextTab: Labels.nextTab
+        case .previousTab: Labels.previousTab
+        case .focusLeft: Labels.focusLeft
+        case .focusRight: Labels.focusRight
+        case .focusUp: Labels.focusUp
+        case .focusDown: Labels.focusDown
+        case .nextWaiting: Labels.nextWaiting
+        case .translate: Labels.translateSelection
+        case .settings: Labels.settings
+        }
+    }
+
+    var standard: Shortcut {
+        switch self {
+        case .newSession: Shortcut(49, .control)
+        case .closeSession: Shortcut(13, .command)
+        case .split: Shortcut(2, [.command, .shift])
+        case .newTab: Shortcut(17, .command)
+        case .nextTab: Shortcut(30, [.command, .shift])
+        case .previousTab: Shortcut(33, [.command, .shift])
+        case .focusLeft: Shortcut(123, [.command, .shift])
+        case .focusRight: Shortcut(124, [.command, .shift])
+        case .focusUp: Shortcut(126, [.command, .shift])
+        case .focusDown: Shortcut(125, [.command, .shift])
+        case .nextWaiting: Shortcut(38, .command)
+        case .translate: Shortcut(48, .shift)
+        case .settings: Shortcut(43, .command)
+        }
+    }
+}
