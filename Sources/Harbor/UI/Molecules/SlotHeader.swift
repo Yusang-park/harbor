@@ -25,6 +25,7 @@ struct SlotHeader: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(isListening ? Color.theme(\.green).opacity(0.2) : .clear)
         .contentShape(Rectangle())
+        .hoverable()
         .contextMenu {
             Button(Labels.rename, action: onRename)
             Menu(Labels.moveToTab) {

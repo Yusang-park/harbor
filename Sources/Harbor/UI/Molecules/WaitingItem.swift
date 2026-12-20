@@ -33,6 +33,7 @@ struct WaitingItem: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .hoverable()
         .help(item.note)
     }
 }

@@ -400,18 +400,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func askName(_ current: String, then save: @escaping (String) -> Void) {
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
-        field.stringValue = current
-        let alert = NSAlert()
-        alert.messageText = Labels.name
-        alert.accessoryView = field
-        alert.addButton(withTitle: Labels.save)
-        alert.addButton(withTitle: Labels.cancel)
-        alert.window.initialFirstResponder = field
-        alert.beginSheetModal(for: window) { [grid] response in
-            if response == .alertFirstButtonReturn { save(field.stringValue) }
-            grid.focusTerminal()
-        }
+        let draft = NameDraft(current, onSave: { [unowned self] name in
+            save(name)
+            closeOverlay()
+        }, onClose: { [unowned self] in closeOverlay() })
+        show(RenamePanel(draft: draft), keys: draft)
     }
 }
 

@@ -4,6 +4,7 @@ import SwiftUI
 /// The title row of a slot. Clicks are handled here, not by SwiftUI gestures, which would keep a drag from starting.
 final class SlotHeaderHost: NSHostingView<SlotHeader> {
     private var pressedAt: NSPoint?
+    private var clicks = DoubleClick()
     var onClick: () -> Void = {}
     var onDoubleClick: () -> Void = {}
     /// Starts dragging the session.
@@ -11,7 +12,7 @@ final class SlotHeaderHost: NSHostingView<SlotHeader> {
 
     override func mouseDown(with event: NSEvent) {
         pressedAt = event.locationInWindow
-        if event.clickCount == 2 { onDoubleClick() }
+        if clicks.register(at: event.timestamp) { onDoubleClick() }
     }
 
     override func mouseDragged(with event: NSEvent) {

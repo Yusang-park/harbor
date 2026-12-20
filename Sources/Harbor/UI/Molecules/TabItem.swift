@@ -22,6 +22,7 @@ struct TabItem: View {
         .contentShape(Rectangle())
         // A tap gesture rather than a button, so the tab can also be dragged.
         .onTapGesture(perform: onSelect)
+        .hoverable()
         .foregroundStyle(Color.theme(isSelected ? \.text : \.muted))
     }
 }

@@ -15,5 +15,6 @@ struct KeyAction: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .hoverable()
     }
 }

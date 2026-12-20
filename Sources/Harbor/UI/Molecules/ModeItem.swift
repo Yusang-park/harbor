@@ -19,6 +19,7 @@ struct ModeItem: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .hoverable()
         .foregroundStyle(Color.theme(isSelected ? \.text : \.muted))
     }
 }

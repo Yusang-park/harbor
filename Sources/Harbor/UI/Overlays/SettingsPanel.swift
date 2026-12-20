@@ -110,6 +110,7 @@ struct SettingsPanel: View {
     private func stepButton(_ sign: String, by step: Int) -> some View {
         Button { settings.limitSessions(to: settings.sessionLimit + step) } label: { KeyCap(keys: sign).contentShape(Rectangle()) }
             .buttonStyle(.plain)
+        .hoverable()
     }
 
     private func accountName(_ account: ClaudeAccount) -> String {
@@ -129,6 +130,7 @@ struct SettingsPanel: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .hoverable()
         .foregroundStyle(Color.theme(isChosen ? \.text : \.muted))
     }
 
@@ -147,5 +149,6 @@ struct SettingsPanel: View {
             .background(screen.recording == action ? Color.theme(\.raised) : .clear)
         }
         .buttonStyle(.plain)
+        .hoverable()
     }
 }

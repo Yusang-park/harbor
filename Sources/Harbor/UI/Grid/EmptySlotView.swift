@@ -13,5 +13,6 @@ struct EmptySlot: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .hoverable()
     }
 }

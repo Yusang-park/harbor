@@ -18,6 +18,8 @@ struct TopBars: View {
     unowned let actions: SessionActions
     /// The tab, or the new tab place (an empty id), a dragged session is over.
     @State private var dropTab: String?
+    @State private var tabClicks = DoubleClick()
+    @State private var clickedTab: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -39,6 +41,14 @@ struct TopBars: View {
         .font(.mono(13))
         .foregroundStyle(Color.theme(\.text))
         .background(Color.theme(\.background))
+    }
+
+    /// A click selects the tab; a second quick click on the same tab renames it.
+    private func click(_ tab: WorkTab) {
+        let isDouble = tabClicks.register(at: ProcessInfo.processInfo.systemUptime) && clickedTab == tab.id
+        clickedTab = tab.id
+        store.selectTab(tab.id)
+        if isDouble { actions.renameTab(tab) }
     }
 
     private func target(_ id: String, _ isTargeted: Bool) {
@@ -64,8 +74,7 @@ struct TopBars: View {
             HStack(spacing: 0) {
                 ForEach(Array(store.tabs.enumerated()), id: \.element.id) { index, tab in
                     TabItem(title: store.title(of: tab), status: store.status(of: tab), number: index + 1,
-                            isSelected: tab.id == store.selectedTabID, isDropTarget: dropTab == tab.id) { store.selectTab(tab.id) }
-                        .simultaneousGesture(TapGesture(count: 2).onEnded { actions.renameTab(tab) })
+                            isSelected: tab.id == store.selectedTabID, isDropTarget: dropTab == tab.id) { click(tab) }
                         .draggable(DragPayload.tab(tab.id)) { DragLabel(title: store.title(of: tab)) }
                         .dropDestination(for: String.self) { items, _ in drop(items, on: tab.id) } isTargeted: { target(tab.id, $0) }
                         .contextMenu { Button(Labels.renameTab) { actions.renameTab(tab) } }
