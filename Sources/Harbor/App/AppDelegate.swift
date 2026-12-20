@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var peek: (view: PeekView, returnTo: String?)?
     private let app = AppState()
     private let usage = UsageStore()
+    private let accounts = AccountStore()
     private let automations = AutomationStore()
     private let todos = TodoStore()
     private lazy var automationModel = AutomationScreenModel(store: automations)
@@ -35,6 +36,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Theme.load(from: engine.config)
         settings.load()
         Language.current = settings.language
+        accounts.load()
+        accounts.onChange = { [unowned self] in
+            assistants.reset()
+            usage.refresh()
+        }
         store.load()
         store.sessionLimit = { [settings] in settings.sessionLimit }
         NSApp.mainMenu = MainMenu.build(target: self)
@@ -383,7 +389,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func openSettings() {
         let screen = SettingsScreen(settings: settings) { [weak self] in self?.closeOverlay() }
         settingsScreen = screen
-        show(SettingsPanel(screen: screen, settings: settings), keys: screen)
+        var panel = SettingsPanel(screen: screen, settings: settings, accounts: accounts)
+        panel.onAddAccount = { [unowned self] in
+            screen.close()
+            _ = accounts.add()
+            store.addSession(in: NSHomeDirectory(), command: "claude /login")
+        }
+        show(panel, keys: screen)
     }
 
     private func askName(_ current: String, then save: @escaping (String) -> Void) {

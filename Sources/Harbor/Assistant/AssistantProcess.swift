@@ -29,6 +29,7 @@ final class AssistantProcess {
                              "--verbose", "--include-partial-messages", "--system-prompt", Self.prompt]
         process.environment = current.filter { ["HOME", "USER", "LOGNAME", "TMPDIR"].contains($0.key) }
             .merging(["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "en_US.UTF-8"]) { $1 }
+            .merging(ClaudeAccount.current.environment) { $1 }
         process.currentDirectoryURL = Paths.support
         process.standardInput = input
         process.standardError = FileHandle.nullDevice

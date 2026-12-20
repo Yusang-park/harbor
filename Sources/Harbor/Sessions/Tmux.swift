@@ -48,7 +48,8 @@ enum Tmux {
 
     static func ensure(_ session: Session) {
         guard !exists(session.id) else { return }
-        run(["new-session", "-d", "-s", session.id, "-c", session.folder, "-x", "160", "-y", "48"])
+        let account = session.account.map { ["-e", "CLAUDE_CONFIG_DIR=" + $0] } ?? []
+        run(["new-session", "-d", "-s", session.id, "-c", session.folder, "-x", "160", "-y", "48"] + account)
         // The session ended with the Mac, not by choice, so its conversation is opened again.
         guard let conversation = session.conversation else { return }
         run(["send-keys", "-t", "=" + session.id + ":", conversation.resumeCommand, "Enter"])

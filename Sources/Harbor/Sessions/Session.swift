@@ -12,9 +12,12 @@ struct Session: Codable, Identifiable, Equatable {
     /// Set while the session sits on the long-term screen instead of a tab.
     var longTermSince: Date?
     var lastActive: Date?
+    /// The Claude settings folder the session started with. Nil for the default `~/.claude`.
+    var account: String?
 
     static func make(in folder: String) -> Session {
-        Session(id: "h-" + UUID().uuidString.prefix(8).lowercased(), folder: folder, customName: nil, conversation: nil, isPlaced: nil, longTermSince: nil, lastActive: nil)
+        Session(id: "h-" + UUID().uuidString.prefix(8).lowercased(), folder: folder, customName: nil, conversation: nil, isPlaced: nil, longTermSince: nil, lastActive: nil,
+                account: ClaudeAccount.current.folder)
     }
 }
 

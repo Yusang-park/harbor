@@ -12,6 +12,7 @@ enum ClaudeTask {
     static func environment(_ extra: [String: String] = [:]) -> [String: String] {
         ProcessInfo.processInfo.environment.filter { ["HOME", "USER", "LOGNAME", "TMPDIR"].contains($0.key) }
             .merging(["PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "en_US.UTF-8"]) { $1 }
+            .merging(ClaudeAccount.current.environment) { $1 }
             .merging(extra) { $1 }
     }
 

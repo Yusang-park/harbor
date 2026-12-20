@@ -18,6 +18,12 @@ final class AssistantPool {
         return try AssistantProcess(model: settings.assistantModel)
     }
 
+    /// Drops the ready process, such as after the account changes.
+    func reset() {
+        expiry?.invalidate()
+        spare = nil
+    }
+
     func prepareNext() {
         do { spare = try AssistantProcess(model: settings.assistantModel) }
         catch { return NSLog("Harbor could not start Claude Code: \(error)") }

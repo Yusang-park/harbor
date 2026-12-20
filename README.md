@@ -47,6 +47,7 @@ The top row switches between four screens: sessions `⌃1`, automations `⌃2`, 
 - **Five columns a tab.** `⇧⌘D` cuts a column into two halves, so a tab holds up to ten sessions. Closing one moves the later ones forward, and a cut column that loses a session becomes whole again.
 - **Project tabs by themselves.** When Claude Code or Codex starts, its session moves to the tab of its project. A full tab gets a second one for the same project. The most sessions a tab collects is a setting.
 - **Saved like before.** Tabs, places and the running Claude Code or Codex conversation come back after a restart. A session opens its conversation again when its tab is first shown.
+- **Several Claude accounts.** Settings list every Claude login; the chosen one runs new sessions, translation, automations and the usage meter, through its own `CLAUDE_CONFIG_DIR`. Open sessions keep the account they started with. "Add account" signs in from a new session. Accounts that Orca kept are taken over on first launch.
 - **Looks like Ghostty.** Fonts and terminal keys come from your Ghostty config. Colors match claude.ai's dark theme.
 
 ## Waiting bar

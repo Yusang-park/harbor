@@ -3,6 +3,8 @@ import SwiftUI
 struct SettingsPanel: View {
     @ObservedObject var screen: SettingsScreen
     @ObservedObject var settings: SettingsStore
+    @ObservedObject var accounts: AccountStore
+    var onAddAccount: () -> Void = {}
 
     private static let sessionActions: [ShortcutAction] = [.newSession, .closeSession, .split, .toggleLongTerm, .focusLeft, .focusRight, .focusUp, .focusDown]
 
@@ -28,6 +30,23 @@ struct SettingsPanel: View {
                                     }
                                 }
                             }
+                        }
+                        SettingSection(title: Labels.claudeAccounts) {
+                            ForEach(accounts.accounts) { account in
+                                SettingRow(title: accountName(account)) {
+                                    HStack(spacing: 8) {
+                                        if account != .standard && account.id != accounts.selected {
+                                            choice(Labels.remove, false) { accounts.remove(account) }
+                                        }
+                                        choice(account.id == accounts.selected ? Labels.inUse : Labels.use, account.id == accounts.selected) {
+                                            accounts.choose(account)
+                                        }
+                                    }
+                                }
+                            }
+                            SettingRow(title: Labels.addAccountDetail) { choice(Labels.addAccount, false, onAddAccount) }
+                            Text(Labels.accountDetail).font(.mono(12)).foregroundStyle(Color.theme(\.muted))
+                                .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 14).padding(.top, 10)
                         }
                         SettingSection(title: Labels.translateAndRevise) {
                             SettingRow(title: Labels.model) {
@@ -91,6 +110,11 @@ struct SettingsPanel: View {
     private func stepButton(_ sign: String, by step: Int) -> some View {
         Button { settings.limitSessions(to: settings.sessionLimit + step) } label: { KeyCap(keys: sign).contentShape(Rectangle()) }
             .buttonStyle(.plain)
+    }
+
+    private func accountName(_ account: ClaudeAccount) -> String {
+        guard let signedIn = account.signedIn else { return Labels.notSignedIn }
+        return signedIn.organization.map { "\(signedIn.email) · \($0)" } ?? signedIn.email
     }
 
     private func modelButton(_ model: AssistantModel) -> some View {

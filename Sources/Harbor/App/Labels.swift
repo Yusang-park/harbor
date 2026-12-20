@@ -140,6 +140,14 @@ enum Labels {
     static var scheduled: String { pick("예정", "Scheduled") }
     static var language: String { pick("언어", "Language") }
     static var languageDetail: String { pick("화면 언어 (바꾸면 Harbor가 다시 열립니다)", "Screen language (Harbor opens again)") }
+    static var claudeAccounts: String { pick("Claude 계정", "Claude accounts") }
+    static var accountDetail: String { pick("새로 여는 세션, 번역, 오토메이션, 사용량이 고른 계정을 씁니다. 열려 있는 세션은 그대로입니다.", "New sessions, translation, automations and usage use the chosen account. Open sessions keep theirs.") }
+    static var inUse: String { pick("사용 중", "In use") }
+    static var use: String { pick("쓰기", "Use") }
+    static var addAccount: String { pick("계정 추가", "Add account") }
+    static var addAccountDetail: String { pick("새 세션에서 로그인합니다", "Signs in from a new session") }
+    static var notSignedIn: String { pick("로그인 전", "Not signed in") }
+    static var remove: String { pick("빼기", "Remove") }
     static var now: String { pick("지금", "now") }
     static var today: String { pick("오늘", "Today") }
     static var tomorrow: String { pick("내일", "Tomorrow") }

@@ -30,7 +30,7 @@ final class ConversationFinder {
     }
 
     private func claudeConversation(_ pid: Int) -> Conversation? {
-        guard let data = try? Data(contentsOf: Paths.claudeSessions.appending(path: "\(pid).json")),
+        guard let data = ClaudeAccount.sessionFolders.lazy.compactMap({ try? Data(contentsOf: $0.appending(path: "\(pid).json")) }).first,
               let record = try? JSONDecoder().decode(ClaudeRecord.self, from: data) else { return nil }
         return Conversation(agent: .claude, id: record.sessionId)
     }

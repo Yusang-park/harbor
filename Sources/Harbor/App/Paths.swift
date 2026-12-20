@@ -5,7 +5,6 @@ enum Paths {
     static let workspace = support.appending(path: "workspace.json")
     static let settings = support.appending(path: "settings.json")
     static let claude = URL.homeDirectory.appending(path: ".local/bin/claude")
-    static let claudeSessions = URL.homeDirectory.appending(path: ".claude/sessions")
     static let codexState = URL.homeDirectory.appending(path: ".codex/state_5.sqlite")
     static let tmuxSocket = support.appending(path: "tmux.sock")
     static let resources = Bundle.main.resourceURL!
@@ -18,6 +17,9 @@ enum Paths {
     static let attachments = support.appending(path: "attachments")
     static let automations = support.appending(path: "automations.json")
     static let todos = support.appending(path: "todos.json")
+    static let accounts = support.appending(path: "accounts.json")
+    static let claudeAccounts = support.appending(path: "claude-accounts")
+    static let orcaProfiles = URL.applicationSupportDirectory.appending(path: "orca/claude-profiles")
     static let codex = URL.homeDirectory.appending(path: ".local/bin/codex")
     static let tmux = "/opt/homebrew/bin/tmux"
     static let handyLog = URL.libraryDirectory.appending(path: "Logs/com.pais.handy/handy.log")
