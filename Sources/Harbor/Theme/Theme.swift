@@ -11,7 +11,7 @@ struct Theme {
     private static let clay = NSColor(srgbRed: 0xD9 / 255, green: 0x77 / 255, blue: 0x57 / 255, alpha: 1)
 
     let background, deep, popover, raised, line, text, muted, dim: NSColor
-    let accent, green, yellow, red: NSColor
+    let accent, green, yellow, red, blue: NSColor
 
     static func load(from config: ghostty_config_t) {
         let background = color(config, "background")
@@ -26,7 +26,7 @@ struct Theme {
                         text: color(config, "foreground"),
                         muted: white(0.57, over: background),
                         dim: white(0.45, over: background),
-                        accent: clay, green: colors[2], yellow: colors[3], red: colors[1])
+                        accent: clay, green: colors[2], yellow: colors[3], red: colors[1], blue: colors[4])
     }
 
     private static func white(_ strength: CGFloat, over base: NSColor) -> NSColor {

@@ -9,19 +9,18 @@ struct TabItem: View {
     let onSelect: () -> Void
 
     var body: some View {
-        Button(action: onSelect) {
-            HStack(spacing: 10) {
-                StatusDot(status: status)
-                Text(title).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                if number <= 9 { KeyHint(keys: "⌘\(number)") }
-            }
-            .padding(.horizontal, 14)
-            .frame(maxWidth: 300, maxHeight: .infinity)
-            .background(isSelected ? Color.theme(\.raised) : .clear)
-            .overlay(alignment: .trailing) { Color.theme(\.line).frame(width: 1) }
-            .contentShape(Rectangle())
+        HStack(spacing: 10) {
+            StatusDot(status: status)
+            Text(title).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+            if number <= 9 { KeyHint(keys: "⌘\(number)") }
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 14)
+        .frame(maxWidth: 300, maxHeight: .infinity)
+        .background(isSelected ? Color.theme(\.raised) : .clear)
+        .overlay(alignment: .trailing) { Color.theme(\.line).frame(width: 1) }
+        .contentShape(Rectangle())
+        // A tap gesture rather than a button, so the tab can also be dragged.
+        .onTapGesture(perform: onSelect)
         .foregroundStyle(Color.theme(isSelected ? \.text : \.muted))
     }
 }

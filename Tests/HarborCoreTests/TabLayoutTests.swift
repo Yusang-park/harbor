@@ -56,4 +56,19 @@ final class TabLayoutTests: XCTestCase {
         XCTAssertNil(layout.neighbor(of: "c", .right))
         XCTAssertNil(layout.neighbor(of: "a", .left))
     }
+
+    func testSwapTradesPlacesAndKeepsColumns() {
+        var layout = TabLayout(sessions: ["a", "b", "c"])
+        layout.swap("a", "c")
+        XCTAssertEqual(layout.sessions, ["c", "b", "a"])
+        XCTAssertEqual(layout.splits, [false, false, false, false, false])
+    }
+
+    func testMoveToEndTakesTheFirstFreeSlot() {
+        var layout = TabLayout(sessions: ["a", "b", "c"])
+        layout.moveToEnd("a")
+        XCTAssertEqual(layout.sessions, ["b", "c", "a"])
+        layout.moveToEnd("missing")
+        XCTAssertEqual(layout.sessions, ["b", "c", "a"])
+    }
 }

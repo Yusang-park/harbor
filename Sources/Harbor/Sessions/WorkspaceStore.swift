@@ -213,6 +213,34 @@ final class WorkspaceStore: ObservableObject {
         move(id, to: tab.id)
     }
 
+    /// Two sessions of the same tab trade places by hand.
+    func swap(_ id: String, with other: String) {
+        guard id != other, let index = tabs.firstIndex(where: { $0.layout.sessions.contains(id) && $0.layout.sessions.contains(other) }) else {
+            return
+        }
+        tabs[index].layout.swap(id, other)
+        sessions[id]!.isPlaced = true
+        sessions[other]!.isPlaced = true
+        changed()
+    }
+
+    /// Dropped on an empty slot of the shown tab: the session takes the first free slot there.
+    func moveToFreeSlot(_ id: String) {
+        guard !selectedTab.layout.sessions.contains(id) else {
+            sessions[id]!.isPlaced = true
+            tabs[selectedIndex].layout.moveToEnd(id)
+            return changed()
+        }
+        place(id, in: selectedTabID)
+    }
+
+    /// A tab dragged onto another takes its place; the tabs between move over by one.
+    func moveTab(_ id: String, onto target: String) {
+        guard id != target, let from = tabs.firstIndex(where: { $0.id == id }), let to = tabs.firstIndex(where: { $0.id == target }) else { return }
+        tabs.insert(tabs.remove(at: from), at: to)
+        changed()
+    }
+
     private func move(_ id: String, to tabID: String) {
         guard let source = tabs.firstIndex(where: { $0.layout.sessions.contains(id) }), tabs[source].id != tabID,
               let target = tabs.firstIndex(where: { $0.id == tabID }), tabs[target].layout.append(id) else { return NSSound.beep() }

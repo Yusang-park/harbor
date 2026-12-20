@@ -98,7 +98,7 @@ struct NewSessionPanel: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            Color.black.opacity(0.5)
+            Color.black.opacity(0.5).onTapGesture { draft.close() }
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 12) {
                     TextField("", text: $draft.text, prompt: Text(Labels.firstMessage).foregroundStyle(Color.theme(\.dim)), axis: .vertical)

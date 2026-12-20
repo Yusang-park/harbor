@@ -4,6 +4,8 @@ import SwiftUI
 struct SlotHeader: View {
     @ObservedObject var store: WorkspaceStore
     let sessionID: String
+    let onRename: () -> Void
+    let onClose: () -> Void
 
     private var isFocused: Bool { store.focusedID == sessionID }
     private var isListening: Bool { store.voiceTargetID == sessionID }
@@ -21,14 +23,18 @@ struct SlotHeader: View {
         .foregroundStyle(Color.theme(isListening ? \.green : isFocused ? \.text : \.muted))
         .padding(.horizontal, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(isListening ? Color.theme(\.green).opacity(0.2) : isFocused ? Color.theme(\.raised) : .clear)
+        .background(isListening ? Color.theme(\.green).opacity(0.2) : .clear)
+        .contentShape(Rectangle())
         .contextMenu {
+            Button(Labels.rename, action: onRename)
             Menu(Labels.moveToTab) {
                 ForEach(store.tabs.filter { !$0.layout.sessions.contains(sessionID) }) { tab in
                     Button(store.title(of: tab)) { store.place(sessionID, in: tab.id) }
                 }
                 Button(Labels.newTab) { store.place(sessionID, in: nil) }
             }
+            Divider()
+            Button(Labels.closeSession, action: onClose)
         }
     }
 }

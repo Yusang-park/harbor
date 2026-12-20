@@ -66,6 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         todoModel.onEdit = { [unowned self] in editTodo($0) }
         grid.onWordClick = { [unowned self] in showFile(named: $1, from: $0) }
         grid.onEmptyClick = { [unowned self] in openNewSession() }
+        grid.actions = self
         previewObserver = app.$preview.sink { [unowned self] url in
             preview.show(url)
             center.showsPreview = url != nil

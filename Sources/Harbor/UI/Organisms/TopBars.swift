@@ -39,6 +39,18 @@ struct TopBars: View {
         .background(Color.theme(\.background))
     }
 
+    private func drop(_ items: [String], on tabID: String?) -> Bool {
+        guard let item = items.first else { return false }
+        if let session = DragPayload.sessionID(in: item) {
+            guard store.tabs.first(where: { $0.id == tabID })?.layout.sessions.contains(session) != true else { return false }
+            store.place(session, in: tabID)
+            return true
+        }
+        guard let tabID, let dragged = DragPayload.tabID(in: item) else { return false }
+        store.moveTab(dragged, onto: tabID)
+        return true
+    }
+
     @ViewBuilder private var secondRow: some View {
         switch app.mode {
         case .sessions:
@@ -46,9 +58,14 @@ struct TopBars: View {
                 ForEach(Array(store.tabs.enumerated()), id: \.element.id) { index, tab in
                     TabItem(title: store.title(of: tab), status: store.status(of: tab), number: index + 1,
                             isSelected: tab.id == store.selectedTabID) { store.selectTab(tab.id) }
+                        .simultaneousGesture(TapGesture(count: 2).onEnded { actions.renameTab(tab) })
+                        .draggable(DragPayload.tab(tab.id)) { DragLabel(title: store.title(of: tab)) }
+                        .dropDestination(for: String.self) { items, _ in drop(items, on: tab.id) }
                         .contextMenu { Button(Labels.renameTab) { actions.renameTab(tab) } }
                 }
-                Spacer(minLength: 0)
+                // A session dropped beside the tabs gets a tab of its own.
+                Color.clear.contentShape(Rectangle())
+                    .dropDestination(for: String.self) { items, _ in drop(items, on: nil) }
             }
         case .automations:
             HintBar(title: Labels.automationCount(automations.automations.count, running: automations.running.count),

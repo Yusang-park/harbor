@@ -41,6 +41,19 @@ public struct TabLayout: Codable, Equatable {
         return true
     }
 
+    /// Two sessions trade places.
+    public mutating func swap(_ first: String, _ second: String) {
+        guard let a = sessions.firstIndex(of: first), let b = sessions.firstIndex(of: second) else { return }
+        sessions.swapAt(a, b)
+    }
+
+    /// The session goes to the first free slot after the others.
+    public mutating func moveToEnd(_ session: String) {
+        guard sessions.contains(session) else { return }
+        remove(session)
+        append(session)
+    }
+
     /// Cuts the session's column in half and puts the new session in the lower half.
     @discardableResult
     public mutating func split(_ session: String, adding new: String) -> Bool {

@@ -48,6 +48,7 @@ The top row switches between four screens: Sessions `⌃1`, Automations `⌃2`, 
 
 - **Five columns per tab.** `⇧⌘D` cuts a column in two, so a tab holds up to ten sessions. When a session closes, the ones after it move up, and a cut column with one session left becomes whole again.
 - **A tab for each project.** When Claude Code or Codex starts in a session, the session moves to its project's tab, and a full tab gets a second one for the same project. The number of sessions per tab is set in Settings.
+- **Arranged by hand.** Dragging a session by its title onto another session swaps them, and dropping it on an empty slot or a tab moves it there; the slot it will land in is outlined while dragging. Tabs are reordered the same way, and a double-click on a session title or a tab renames it. The session with the cursor has a blue border.
 - **Restored after a restart.** Tabs, positions and running Claude Code or Codex conversations come back. Each conversation reopens when its tab is first shown.
 - **Several Claude accounts.** Settings list every Claude login on the Mac, and the chosen account runs new sessions, translation, automations and the usage meter through its own `CLAUDE_CONFIG_DIR`. Open sessions keep the account they started with. "Add account" opens a new session to sign in, and accounts from Orca are imported on first launch.
 - **Ghostty's look.** Fonts and terminal keys come from your Ghostty config, and the colors match claude.ai's dark theme.
