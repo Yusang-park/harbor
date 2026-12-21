@@ -468,6 +468,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let folder = store.sessions[sessionID]?.folder else { return }
         guard let found = FileLink.existing(word, folder: folder) else { return }
         let url = URL(filePath: found)
+        // A web page opens in its own browser window, where it can run.
+        if ["html", "htm"].contains(url.pathExtension.lowercased()) {
+            NSWorkspace.shared.open(url)
+            return
+        }
         app.preview = app.preview == url ? nil : url
         previewSessionID = app.preview == nil ? nil : sessionID
     }
