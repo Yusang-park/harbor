@@ -66,12 +66,13 @@ final class VoiceRecorder {
 }
 
 enum VoiceError: LocalizedError {
-    case microphone, notInstalled, helperStopped
+    case microphone, notInstalled, modelMissing, helperStopped
 
     var errorDescription: String? {
         switch self {
         case .microphone: Labels.voiceMicrophone
         case .notInstalled: Labels.voiceNotInstalled
+        case .modelMissing: Labels.voiceModelMissing
         case .helperStopped: Labels.voiceStopped
         }
     }

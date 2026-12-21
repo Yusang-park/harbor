@@ -10,12 +10,13 @@ enum AssistantModel: String, Codable, CaseIterable {
 @MainActor
 final class SettingsStore: ObservableObject {
     private struct Entry: Codable { let action: ShortcutAction; let shortcut: Shortcut? }
-    private struct Saved: Codable { let assistantModel: AssistantModel; let shortcuts: [Entry]; let sessionLimit: Int?; let submitsDictation: Bool?; let keepsVoiceModel: Bool?; let language: Language?; let fontSize: Double? }
+    private struct Saved: Codable { let assistantModel: AssistantModel; let shortcuts: [Entry]; let sessionLimit: Int?; let submitsDictation: Bool?; let keepsVoiceModel: Bool?; let language: Language?; let fontSize: Double?; let voiceModel: VoiceModel? }
     static let sessionLimits = 1...(TabLayout.columnCount * 2)
 
     @Published private(set) var assistantModel = AssistantModel.sonnet
     @Published private(set) var submitsDictation = true
     @Published private(set) var keepsVoiceModel = false
+    @Published private(set) var voiceModel = VoiceModel.qwen3Large
     @Published private(set) var language = Language.system
     var onLanguageChange: () -> Void = {}
     var onVoiceModelChange: () -> Void = {}
@@ -40,6 +41,7 @@ final class SettingsStore: ObservableObject {
             if let limit = saved.sessionLimit { sessionLimit = limit }
             if let submits = saved.submitsDictation { submitsDictation = submits }
             if let keeps = saved.keepsVoiceModel { keepsVoiceModel = keeps }
+            if let chosen = saved.voiceModel { voiceModel = chosen }
             if let chosen = saved.language { language = chosen }
             fontSize = saved.fontSize
             for entry in saved.shortcuts { shortcuts[entry.action] = entry.shortcut }
@@ -56,6 +58,13 @@ final class SettingsStore: ObservableObject {
     func setSubmitsDictation(_ value: Bool) {
         submitsDictation = value
         save()
+    }
+
+    func setVoiceModel(_ value: VoiceModel) {
+        guard value != voiceModel else { return }
+        voiceModel = value
+        save()
+        onVoiceModelChange()
     }
 
     func setKeepsVoiceModel(_ value: Bool) {
@@ -103,7 +112,7 @@ final class SettingsStore: ObservableObject {
 
     private func save() {
         let entries = ShortcutAction.allCases.map { Entry(action: $0, shortcut: shortcuts[$0]) }
-        do { try JSONEncoder().encode(Saved(assistantModel: assistantModel, shortcuts: entries, sessionLimit: sessionLimit, submitsDictation: submitsDictation, keepsVoiceModel: keepsVoiceModel, language: language, fontSize: fontSize)).write(to: Paths.settings, options: .atomic) }
+        do { try JSONEncoder().encode(Saved(assistantModel: assistantModel, shortcuts: entries, sessionLimit: sessionLimit, submitsDictation: submitsDictation, keepsVoiceModel: keepsVoiceModel, language: language, fontSize: fontSize, voiceModel: voiceModel)).write(to: Paths.settings, options: .atomic) }
         catch { NSLog("Harbor could not save the settings: \(error)") }
     }
 }

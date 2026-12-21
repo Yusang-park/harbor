@@ -22,7 +22,10 @@ final class Dictation {
     private var escapeMonitor: Any?
     private static var shared: Dictation?
 
-    init(store: WorkspaceStore, settings: SettingsStore) {
+    private let models: VoiceModels
+
+    init(store: WorkspaceStore, settings: SettingsStore, models: VoiceModels) {
+        self.models = models
         self.store = store
         self.settings = settings
     }
@@ -56,8 +59,14 @@ final class Dictation {
     func stop() { helper.stop() }
 
     /// Kept in memory on request. Otherwise the model loads while the first words are spoken.
+    /// Applies the chosen model and whether it stays in memory. A new model replaces the running one.
     func applyKeepsLoaded() {
+        if helper.model != settings.voiceModel {
+            helper.stop()
+            helper.model = settings.voiceModel
+        }
         helper.keepsLoaded = settings.keepsVoiceModel
+        guard models.downloaded.contains(settings.voiceModel) else { return }
         if settings.keepsVoiceModel { helper.start() }
         helper.stayLoaded()
     }
@@ -74,6 +83,7 @@ final class Dictation {
         let session = NSApp.isActive ? store.focusedID : nil
         guard field != nil || session != nil else { return NSSound.beep() }
         guard helper.isInstalled else { return report(VoiceError.notInstalled) }
+        guard models.downloaded.contains(settings.voiceModel) else { return report(VoiceError.modelMissing) }
         AVCaptureDevice.requestAccess(for: .audio) { granted in
             DispatchQueue.main.async { [weak self] in
                 guard let self, case .idle = self.phase else { return }

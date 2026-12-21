@@ -16,6 +16,8 @@ final class VoiceHelper {
     /// The model holds about 2.5 GB, so it leaves memory when dictation has not been used for a while.
     private static let idleLimit: TimeInterval = 20 * 60
     var keepsLoaded = false
+    /// Takes effect the next time the helper starts.
+    var model = VoiceModel.qwen3Large
 
     var isInstalled: Bool { FileManager.default.isExecutableFile(atPath: Paths.voicePython.path) }
 
@@ -23,11 +25,9 @@ final class VoiceHelper {
         guard process == nil, isInstalled else { return }
         let process = Process(), stdin = Pipe(), stdout = Pipe()
         process.executableURL = Paths.voicePython
-        process.arguments = ["-I", Paths.voiceScript.path]
-        let current = ProcessInfo.processInfo.environment
-        process.environment = current.filter { ["HOME", "USER", "LOGNAME", "TMPDIR"].contains($0.key) }
-            .merging(["PATH": "/opt/homebrew/bin:/usr/bin:/bin", "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
-                      "PYTHONWARNINGS": "ignore"]) { $1 }
+        process.arguments = ["-I", Paths.voiceScript.path, model.repo, model.language]
+        // Dictation never reaches the network; models come only from Settings.
+        process.environment = VoiceModels.environment.merging(["HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"]) { $1 }
         process.standardInput = stdin
         process.standardOutput = stdout
         process.standardError = FileHandle.nullDevice

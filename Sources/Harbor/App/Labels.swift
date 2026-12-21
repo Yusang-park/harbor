@@ -99,6 +99,17 @@ enum Labels {
     static var back: String { pick("돌아가기", "Back") }
     static var goToTab: String { pick("탭에서 열기", "Open in tab") }
     static var model: String { pick("모델", "Model") }
+    static var voiceModel: String { pick("받아쓰기 모델", "Dictation model") }
+    static func voiceModelDetail(_ model: VoiceModel) -> String {
+        switch model {
+        case .qwen3Large: pick("가장 정확함 · 2.5GB", "Most accurate · 2.5 GB")
+        case .qwen3Small: pick("가장 빠름 · 1.0GB", "Fastest · 1.0 GB")
+        case .whisperTurbo: pick("다국어에 강함 · 1.6GB", "Strong in many languages · 1.6 GB")
+        }
+    }
+    static func downloading(_ percent: Int) -> String { pick("다운로드 중 \(percent)%", "Downloading \(percent)%") }
+    static var download: String { pick("다운로드", "Download") }
+    static var voiceModelMissing: String { pick("설정에서 받아쓰기 모델을 먼저 다운로드하세요.", "Download a dictation model in Settings first.") }
     static var tabs: String { pick("탭", "Tabs") }
     static var tools: String { pick("도구", "Tools") }
     static var waitingSessions: String { pick("대기 중인 세션", "Waiting sessions") }

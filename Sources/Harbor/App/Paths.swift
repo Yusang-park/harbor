@@ -14,6 +14,8 @@ enum Paths {
     /// The terminal font size chosen in Harbor, laid over the Ghostty config.
     static let fontConfig = support.appending(path: "font.conf")
     static let voicePython = support.appending(path: "voice/.venv/bin/python")
+    /// Downloaded speech models, in the Hugging Face cache layout.
+    static let voiceModels = support.appending(path: "voice/models")
     static let voiceScript = resources.appending(path: "voice/transcribe.py")
     static let fonts = resources.appending(path: "fonts")
     static let attachments = support.appending(path: "attachments")

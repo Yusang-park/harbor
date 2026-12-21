@@ -4,6 +4,7 @@ struct SettingsPanel: View {
     @ObservedObject var screen: SettingsScreen
     @ObservedObject var settings: SettingsStore
     @ObservedObject var accounts: AccountStore
+    @ObservedObject var voiceModels: VoiceModels
     var onAddAccount: () -> Void = {}
 
     private static let sessionActions: [ShortcutAction] = [.newSession, .closeSession, .split, .toggleLongTerm, .focusLeft, .focusRight, .focusUp, .focusDown]
@@ -75,6 +76,15 @@ struct SettingsPanel: View {
                                     choice(Labels.on, settings.keepsVoiceModel) { settings.setKeepsVoiceModel(true) }
                                     choice(Labels.off, !settings.keepsVoiceModel) { settings.setKeepsVoiceModel(false) }
                                 }
+                            }
+                        }
+                        SettingSection(title: Labels.voiceModel) {
+                            ForEach(VoiceModel.allCases, id: \.self) { model in
+                                VoiceModelRow(model: model, isInUse: settings.voiceModel == model,
+                                              isDownloaded: voiceModels.downloaded.contains(model), progress: voiceModels.progress[model],
+                                              onUse: { settings.setVoiceModel(model) },
+                                              onDownload: { voiceModels.download(model) },
+                                              onDelete: { voiceModels.delete(model) })
                             }
                         }
                         section(Labels.sessions, Self.sessionActions)

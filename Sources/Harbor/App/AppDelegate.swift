@@ -11,7 +11,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var grid = SlotGrid(engine: engine, store: store, row: tabRow)
     private let settings = SettingsStore()
     private lazy var assistants = AssistantPool(settings: settings)
-    private lazy var dictation = Dictation(store: store, settings: settings)
+    private let voiceModels = VoiceModels()
+    private lazy var dictation = Dictation(store: store, settings: settings, models: voiceModels)
     private lazy var shortcuts = ShortcutCenter(settings: settings, store: store) { [unowned self] in perform($0) }
     private var window: NSWindow!
     private var overlayView: NSView?
@@ -121,6 +122,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     func applicationDidResignActive(_ notification: Notification) { engine.setFocused(false) }
 
+    private static let frameName = "harbor.grid"
+
     private func buildWindow() {
         let content = NSView()
         let top = NSHostingView(rootView: TopBars(app: app, store: store, usage: usage, automations: automations, todos: todos, row: tabRow, zone: zone, settings: settings, actions: self))
@@ -163,8 +166,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.minSize = NSSize(width: 1000, height: 500)
         window.collectionBehavior.insert(.fullScreenPrimary)
         window.isReleasedWhenClosed = false
-        window.setFrame(frame, display: false)
-        window.setFrameAutosaveName("harbor.grid")
+        // The window opens where it was left; the first time, it fills the main screen. The name alone saves
+        // each move but restores nothing.
+        window.setFrameAutosaveName(Self.frameName)
+        if !window.setFrameUsingName(Self.frameName) { window.setFrame(frame, display: false) }
         window.layoutIfNeeded()
         window.makeKeyAndOrderFront(nil)
     }
@@ -426,7 +431,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func openSettings() {
         let screen = SettingsScreen(settings: settings) { [weak self] in self?.closeOverlay() }
         settingsScreen = screen
-        var panel = SettingsPanel(screen: screen, settings: settings, accounts: accounts)
+        var panel = SettingsPanel(screen: screen, settings: settings, accounts: accounts, voiceModels: voiceModels)
         panel.onAddAccount = { [unowned self] in
             screen.close()
             _ = accounts.add()
