@@ -118,7 +118,7 @@ Harbor keeps its own todo list on the Mac. Each project has a column, and the Sc
 | New tab / next tab / previous tab | `⌘T` / `⇧⌘]` / `⇧⌘[` |
 | Open a tab by number | `⌘1`–`⌘9` |
 | Next waiting session | `⌘J` |
-| Dismiss a waiting session | `⌘D` |
+| Dismiss the open waiting session | `⌘D` |
 | Open a waiting session by number | `⌥1`–`⌥9` |
 | Screens | `⌘F1` Sessions · `⌘F2` Automations · `⌘F3` Long-term · `⌘F4` Todos |
 | Add todo | `⌘N` |

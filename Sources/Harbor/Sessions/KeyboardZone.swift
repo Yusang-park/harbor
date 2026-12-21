@@ -48,12 +48,6 @@ final class KeyboardZone: ObservableObject, KeyOverlay {
         }
     }
 
-    /// The waiting item to dismiss: the one under the cursor, else the first.
-    var waitingTarget: String? {
-        if case .waiting(let index) = place, store.allWaiting.indices.contains(index) { return store.allWaiting[index].id }
-        return store.allWaiting.first?.id
-    }
-
     func leave() { if place != .sessions { place = .sessions } }
 
     func handle(_ event: NSEvent) -> Bool {
@@ -73,7 +67,7 @@ final class KeyboardZone: ObservableObject, KeyOverlay {
         case (Shortcut(53, []), _): leave()
         default:
             // Any other key goes on to its shortcut or the terminal; the focus keys stay here.
-            if let action = settings.action(for: shortcut), [.focusLeft, .focusRight, .focusUp, .focusDown, .dismissWaiting].contains(action) { return false }
+            if let action = settings.action(for: shortcut), [.focusLeft, .focusRight, .focusUp, .focusDown].contains(action) { return false }
             leave()
             return false
         }

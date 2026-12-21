@@ -184,7 +184,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .focusUp: moveFocus(.up)
         case .focusDown: moveFocus(.down)
         case .nextWaiting: store.openNextWaiting()
-        case .dismissWaiting: zone.waitingTarget.map(store.dismissWaiting)
+        // Only the panel of a waiting session uses it.
+        case .dismissWaiting: return false
         case .settings: openSettings()
         case .translate: return translateSelection()
         // Handled by a system-wide hot key.

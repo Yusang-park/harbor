@@ -24,8 +24,14 @@ final class PeekView: NSView, KeyOverlay {
         self.onClose = onClose
         self.onGoToTab = onGoToTab
         self.onEndSession = onEndSession
+        let id = slot.sessionID
         footer = NSHostingView(rootView: PeekFooter(endKeys: settings.shortcuts[.closeSession]?.label, nextKeys: settings.shortcuts[.nextWaiting]?.label,
+                                                    dismissKeys: settings.shortcuts[.dismissWaiting]?.label,
                                                     onEndSession: onEndSession, onNext: { store.openNextWaiting() },
+                                                    onDismiss: {
+                                                        store.dismissWaiting(id)
+                                                        onClose()
+                                                    },
                                                     onGoToTab: onGoToTab, onClose: onClose))
         super.init(frame: .zero)
         wantsLayer = true
@@ -88,8 +94,10 @@ final class PeekView: NSView, KeyOverlay {
 struct PeekFooter: View {
     let endKeys: String?
     let nextKeys: String?
+    let dismissKeys: String?
     let onEndSession: () -> Void
     let onNext: () -> Void
+    let onDismiss: () -> Void
     let onGoToTab: () -> Void
     let onClose: () -> Void
 
@@ -99,6 +107,7 @@ struct PeekFooter: View {
             HStack(spacing: 24) {
                 KeyAction(keys: endKeys, title: Labels.closeSession, action: onEndSession)
                 KeyAction(keys: nextKeys, title: Labels.nextWaiting, action: onNext)
+                KeyAction(keys: dismissKeys, title: Labels.dismiss, action: onDismiss)
                 KeyAction(keys: "⌘Enter", title: Labels.goToTab, action: onGoToTab)
                 KeyAction(keys: "Esc", title: Labels.back, action: onClose)
                 Spacer()
