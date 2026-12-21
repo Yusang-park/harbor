@@ -84,4 +84,18 @@ final class DueDateTests: XCTestCase {
         XCTAssertNil(DueDate.parse("13/40", now: now, calendar: calendar))
         XCTAssertNil(DueDate.parse("", now: now, calendar: calendar))
     }
+
+    func testTimeOnADayItRunsAndOneItDoesNot() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let monday = calendar.date(from: DateComponents(year: 2026, month: 12, day: 21, hour: 8))!
+        let schedule = Schedule(hour: 14, minute: 30, weekdays: [2])
+        XCTAssertEqual(schedule.time(on: monday, calendar: calendar), calendar.date(from: DateComponents(year: 2026, month: 12, day: 21, hour: 14, minute: 30)))
+        XCTAssertNil(schedule.time(on: calendar.date(byAdding: .day, value: 1, to: monday)!, calendar: calendar))
+    }
+
+    func testAKoreanParticleAfterAFileNameIsDropped() {
+        XCTAssertEqual(FileLink.candidates("docs/studio.md에", folder: "/repo", home: "/home"), ["/repo/docs/studio.md에", "/repo/docs/studio.md"])
+        XCTAssertEqual(FileLink.candidates("/tmp/a.png에서", folder: "/repo", home: "/home"), ["/tmp/a.png에서", "/tmp/a.png"])
+    }
 }

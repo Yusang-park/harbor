@@ -24,6 +24,12 @@ public struct Schedule: Codable, Equatable {
         return calendar.date(byAdding: .day, value: 7, to: date)!
     }
 
+    /// The time it runs on the day of `date`, or nil when it does not run that day.
+    public func time(on date: Date, calendar: Calendar = .current) -> Date? {
+        guard weekdays.isEmpty || weekdays.contains(calendar.component(.weekday, from: date)) else { return nil }
+        return calendar.date(bySettingHour: hour, minute: minute, second: 0, of: date)
+    }
+
     /// A run missed while the Mac slept happens once when it wakes.
     public func isDue(lastRun: Date?, created: Date, now: Date, calendar: Calendar = .current) -> Bool {
         next(after: lastRun ?? created, calendar: calendar) <= now

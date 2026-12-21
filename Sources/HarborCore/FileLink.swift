@@ -11,11 +11,17 @@ public enum FileLink {
         // "src/app.ts:12:4" names a line.
         if let range = text.range(of: #"(:\d+)+$"#, options: .regularExpression) { text.removeSubrange(range) }
         while text.hasSuffix(".") || text.hasSuffix(":") { text.removeLast() }
-        guard looksLikePath(text) else { return [] }
-        if text.hasPrefix("~/") { return [home + text.dropFirst()] }
-        if text.hasPrefix("/") { return [text] }
-        let relative = text.hasPrefix("./") ? String(text.dropFirst(2)) : text
-        return [(folder as NSString).appendingPathComponent(relative)]
+        // Korean writes its particle straight after a name: "docs/studio.md에" means docs/studio.md.
+        var texts = [text]
+        if let range = text.range(of: #"(?<=[A-Za-z0-9])[\p{Hangul}]+[.,]?$"#, options: .regularExpression) {
+            texts.append(String(text[..<range.lowerBound]))
+        }
+        return texts.filter(looksLikePath).map { text in
+            if text.hasPrefix("~/") { return home + text.dropFirst() }
+            if text.hasPrefix("/") { return text }
+            let relative = text.hasPrefix("./") ? String(text.dropFirst(2)) : text
+            return (folder as NSString).appendingPathComponent(relative)
+        }
     }
 
     /// The file a word names, if it exists. A folder is no file.

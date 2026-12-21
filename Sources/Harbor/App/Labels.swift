@@ -11,6 +11,13 @@ enum Labels {
     static var agent: String { pick("에이전트", "Agent") }
     static var emptySlot: String { pick("빈 칸", "Empty slot") }
     static var waiting: String { pick("대기", "Waiting") }
+    static var automationsShort: String { pick("자동화", "Automations") }
+    static var automationRunning: String { pick("실행 중", "Running") }
+    static var automationNext: String { pick("다음", "Next") }
+    static var automationNoneToday: String { pick("오늘 예정 없음", "Nothing scheduled today") }
+    static var automationDoneToday: String { pick("오늘 실행 완료", "Done for today") }
+    static func automationsToday(_ count: Int) -> String { pick("오늘 \(count)개", "\(count) today") }
+    static func automationResults(_ count: Int) -> String { pick("새 결과 \(count)", "\(count) new") }
     static var next: String { pick("다음", "next") }
     static var noneWaiting: String { pick("대기 중인 세션 없음", "No sessions waiting") }
     static var listening: String { pick("듣는 중", "Listening") }

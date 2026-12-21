@@ -199,7 +199,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sidebarHost = sidebar
         center = CenterView(main: grid, sidebar: sidebar, preview: preview)
         center.willResizeMain = { [grid] in grid.holdPictures() }
-        let bottom = NSHostingView(rootView: WaitingBar(store: store, zone: zone))
+        let bottom = NSHostingView(rootView: WaitingBar(store: store, zone: zone, automations: automations) { [unowned self] in openSidebar(.automations) })
         top.sizingOptions = []
         bottom.sizingOptions = []
         // The top rows sit in the title bar area.
@@ -475,12 +475,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.addSession(in: automation.folder, command: conversation.resumeCommand)
     }
 
+    /// Finished runs wait in the automations tab and are counted in the waiting bar's automation cell,
+    /// not listed with the sessions that need an answer.
     private func showAutomationNews() {
-        store.automationWaiting = automations.unread.compactMap { id in
-            guard let automation = automations.automation(id), let run = automation.lastRun else { return nil }
-            return WorkspaceStore.Waiting(id: WorkspaceStore.automationPrefix + id, title: automation.name, note: run.summary,
-                                          status: run.failed ? .ask : .done, since: run.started)
-        }
+        store.automationWaiting = []
     }
 
     /// A todo becomes the first message of a new session in its project's folder.
