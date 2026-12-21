@@ -1,5 +1,6 @@
 // Keyboard and IME handling adapted from Ghostty (MIT License, Copyright (c) 2024 Mitchell Hashimoto, Ghostty contributors).
 import AppKit
+import HarborCore
 import GhosttyKit
 
 /// One Ghostty terminal.
@@ -319,19 +320,37 @@ final class SurfaceView: NSView {
             let extra: NSEvent.ModifierFlags = event.modifierFlags.contains(.command) ? .shift : []
             button(start, GHOSTTY_MOUSE_PRESS, GHOSTTY_MOUSE_LEFT, adding: extra)
             button(event, GHOSTTY_MOUSE_RELEASE, GHOSTTY_MOUSE_LEFT, adding: extra)
-            if let word = wordUnderMouse() { onWordClick(word) }
+            if let link = linkUnderMouse() { onWordClick(link.text) }
         }
         leftButton = .up
     }
 
-    /// The word Ghostty finds at the last mouse position.
-    private func wordUnderMouse() -> String? {
-        guard let surface else { return nil }
+    /// The path at the last mouse position, read whole from its line, and where it sits in the view.
+    /// Ghostty's own word stops at "/" and "-", so it only says where to look.
+    private func linkUnderMouse() -> (text: String, rect: NSRect)? {
+        guard let surface, cellSize.width > 0, cellSize.height > 0 else { return nil }
         var text = ghostty_text_s()
         guard ghostty_surface_quicklook_word(surface, &text) else { return nil }
-        defer { ghostty_surface_free_text(surface, &text) }
         let word = String(decoding: UnsafeRawBufferPointer(start: text.text, count: Int(text.text_len)), as: UTF8.self)
-        return word.isEmpty ? nil : word
+        let left = text.tl_px_x, top = text.tl_px_y
+        ghostty_surface_free_text(surface, &text)
+        guard !word.isEmpty else { return nil }
+        // The padding is less than a cell, so whole cells give the word's row and column.
+        let row = Int(top / cellSize.height), column = Int(left / cellSize.width)
+        let padding = left - CGFloat(column) * cellSize.width
+        let lastColumn = max(Int(bounds.width / cellSize.width) - 1, 0)
+        let line = ghostty_selection_s(
+            top_left: ghostty_point_s(tag: GHOSTTY_POINT_VIEWPORT, coord: GHOSTTY_POINT_COORD_EXACT, x: 0, y: UInt32(row)),
+            bottom_right: ghostty_point_s(tag: GHOSTTY_POINT_VIEWPORT, coord: GHOSTTY_POINT_COORD_EXACT, x: UInt32(lastColumn), y: UInt32(row)),
+            rectangle: false)
+        var lineText = ghostty_text_s()
+        guard ghostty_surface_read_text(surface, line, &lineText) else { return nil }
+        let lineString = String(decoding: UnsafeRawBufferPointer(start: lineText.text, count: Int(lineText.text_len)), as: UTF8.self)
+        ghostty_surface_free_text(surface, &lineText)
+        guard let token = PathToken.around(word, near: column, in: lineString) else { return nil }
+        let rect = NSRect(x: padding + CGFloat(token.column) * cellSize.width, y: bounds.height - top - cellSize.height,
+                          width: CGFloat(PathToken.columns(token.text)) * cellSize.width, height: cellSize.height)
+        return (token.text, rect)
     }
 
     private func startSelecting(at event: NSEvent) {
@@ -378,15 +397,9 @@ final class SurfaceView: NSView {
     override func mouseExited(with event: NSEvent) { onLinkHover(nil) }
 
     private func showLinkUnderMouse() {
-        guard let surface else { return }
-        var text = ghostty_text_s()
-        guard ghostty_surface_quicklook_word(surface, &text) else { return onLinkHover(nil) }
-        defer { ghostty_surface_free_text(surface, &text) }
-        let word = String(decoding: UnsafeRawBufferPointer(start: text.text, count: Int(text.text_len)), as: UTF8.self)
-        if hoveredWord?.text != word { hoveredWord = (word, namesFile(word)) }
-        guard hoveredWord?.isFile == true else { return onLinkHover(nil) }
-        let width = CGFloat(word.count) * cellSize.width
-        onLinkHover(NSRect(x: text.tl_px_x, y: bounds.height - text.tl_px_y - cellSize.height, width: width, height: cellSize.height))
+        guard let link = linkUnderMouse() else { return onLinkHover(nil) }
+        if hoveredWord?.text != link.text { hoveredWord = (link.text, namesFile(link.text)) }
+        onLinkHover(hoveredWord?.isFile == true ? link.rect : nil)
     }
     override func rightMouseDragged(with event: NSEvent) { position(event) }
     override func otherMouseDragged(with event: NSEvent) { position(event) }
