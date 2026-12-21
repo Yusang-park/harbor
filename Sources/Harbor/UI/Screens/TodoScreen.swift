@@ -92,7 +92,7 @@ struct TodoQueue: View {
         .padding(.horizontal, 12).padding(.vertical, isFirst ? 14 : 9)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.theme(isSelected ? \.raised : isFirst ? \.background : \.deep))
-        .overlay(alignment: .leading) { if isSelected && hasCursor { Color.theme(\.accent).frame(width: 2) } }
+        .overlay { if isSelected && hasCursor { Rectangle().strokeBorder(Color.theme(\.accent), lineWidth: 1) } }
         .contentShape(Rectangle())
         .onTapGesture { model.open(item) }
         .hoverable()

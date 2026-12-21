@@ -89,6 +89,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         shortcuts.onSidebar = { [unowned self] in pressSidebarKey($0) }
         sidebarKeys.onSelect = { [unowned self] in openSidebar($0) }
         sidebarKeys.onLeave = { [unowned self] in leaveSidebar() }
+        sidebarKeys.onResize = { [unowned self] in resizeSidebar(to: settings.sidebarWidth + $0, keeps: true) }
+        center.edge.onResize = { [unowned self] in resizeSidebar(to: $0, keeps: false) }
+        center.edge.onSettle = { [unowned self] in resizeSidebar(to: $0, keeps: true) }
         zone.onPastLeft = { [unowned self] in openSidebar(app.sidebar ?? lastSidebar) }
         dictation.fieldTarget = { [unowned self] in overlayView == nil ? nil : window.firstResponder as? NSTextView }
         grid.reload()
@@ -124,7 +127,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.draft = draft
     }
 
-    func applicationWillTerminate(_ notification: Notification) { dictation.stop() }
+    func applicationWillTerminate(_ notification: Notification) {
+        window.saveFrame(usingName: Self.frameName)
+        dictation.stop()
+    }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
     func applicationDidBecomeActive(_ notification: Notification) {
@@ -181,8 +187,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.isReleasedWhenClosed = false
         // The window opens where it was left; the first time, it fills the main screen. The name alone saves
         // each move but restores nothing.
+        // Restored first: naming the window saves its current frame at once, over the one left last time.
+        window.isRestorable = false
+        if !window.setFrameUsingName(Self.frameName, force: true) { window.setFrame(frame, display: false) }
         window.setFrameAutosaveName(Self.frameName)
-        if !window.setFrameUsingName(Self.frameName) { window.setFrame(frame, display: false) }
         window.layoutIfNeeded()
         window.makeKeyAndOrderFront(nil)
         watchFullScreen()
@@ -217,7 +225,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// On the sessions screen the focus keys also reach the tab row and the waiting bar.
     private func moveFocus(_ direction: TabLayout.Direction) {
         guard app.sidebarHasCursor else { return zone.move(direction) }
-        if direction == .right { leaveSidebar() }
+        if direction == .right { return leaveSidebar() }
+        NSApp.currentEvent.map { sidebarKeys.move(direction, like: $0) }
     }
 
     // MARK: Overlays
@@ -230,7 +239,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         view.safeAreaRegions = []
         let bounds = window.contentView!.bounds
         if let docked {
-            view.frame = NSRect(x: Sidebar.width, y: WaitingBar.height, width: docked,
+            view.frame = NSRect(x: center.sidebarWidth, y: WaitingBar.height, width: docked,
                                 height: bounds.height - WaitingBar.height - TopBars.height)
             view.autoresizingMask = [.height]
         } else {
@@ -278,9 +287,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         app.sidebar = tab
         lastSidebar = tab
         app.sidebarHasCursor = true
-        center.sidebarWidth = Sidebar.width
+        center.sidebarWidth = settings.sidebarWidth
         shortcuts.screen = sidebarKeys
         restoreFocus()
+    }
+
+    /// A drag changes the width live and keeps it when let go; ⌘+ and ⌘− keep it at once.
+    private func resizeSidebar(to width: Double, keeps: Bool) {
+        let width = SidebarSize.clamp(width)
+        center.sidebarWidth = width
+        if overlayIsDocked { overlayView?.frame.origin.x = width }
+        if keeps { settings.setSidebarWidth(width) }
     }
 
     private func closeSidebar() {
@@ -297,6 +314,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func releaseSidebarCursor() {
+        if app.sidebarHasCursor { NSLog("Harbor sidebar lets go of the cursor: \(Thread.callStackSymbols.prefix(6).joined(separator: " | "))") }
         app.sidebarHasCursor = false
         shortcuts.screen = zone
     }

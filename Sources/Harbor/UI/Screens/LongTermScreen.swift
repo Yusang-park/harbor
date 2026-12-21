@@ -62,7 +62,7 @@ struct LongTermList: View {
         .padding(.horizontal, 12).padding(.vertical, 9)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.theme(isSelected ? \.raised : \.deep))
-        .overlay(alignment: .leading) { if isSelected && hasCursor { Color.theme(\.accent).frame(width: 2) } }
+        .overlay { if isSelected && hasCursor { Rectangle().strokeBorder(Color.theme(\.accent), lineWidth: 1) } }
         .contentShape(Rectangle())
         .onTapGesture {
             model.selectedID = id

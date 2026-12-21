@@ -53,9 +53,13 @@ final class SlotView: NSView {
     var isFocused = false { didSet { paintOutline() } }
 
     /// The sorting just moved the session here: a thick border and a wash for a moment.
-    var hasArrived = false { didSet { paintOutline() } }
+    var hasArrived = false { didSet { paintOutline(fades: true) } }
 
-    private func paintOutline() {
+    /// The border jumps to its new look; only the arrival light fades in and out.
+    private func paintOutline(fades: Bool = false) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(!fades)
+        defer { CATransaction.commit() }
         let color = isListening ? Theme.current.green : Theme.current.blue
         outline.borderColor = color.cgColor
         outline.borderWidth = isListening || hasArrived ? 2 : isFocused ? 1 : 0

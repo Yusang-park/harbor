@@ -66,19 +66,28 @@ final class CenterView: NSView {
     private static let previewShare: CGFloat = 0.4
     let main: NSView
     let sidebar: NSView
+    let edge = SidebarEdge()
     let preview: FilePreview
     var showsPreview = false { didSet { preview.isHidden = !showsPreview; needsLayout = true } }
     /// The sidebar pushes the sessions over rather than covering them; zero while it is closed.
-    var sidebarWidth: CGFloat = 0 { didSet { sidebar.isHidden = sidebarWidth == 0; needsLayout = true } }
+    var sidebarWidth: CGFloat = 0 {
+        didSet {
+            sidebar.isHidden = sidebarWidth == 0
+            edge.isHidden = sidebarWidth == 0
+            needsLayout = true
+        }
+    }
 
     init(main: NSView, sidebar: NSView, preview: FilePreview) {
         self.main = main
         self.sidebar = sidebar
         self.preview = preview
         super.init(frame: .zero)
-        [sidebar, main, preview].forEach(addSubview)
+        [sidebar, main, preview, edge].forEach(addSubview)
         preview.isHidden = true
         sidebar.isHidden = true
+        edge.isHidden = true
+        edge.currentWidth = { [unowned self] in sidebarWidth }
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
@@ -88,8 +97,14 @@ final class CenterView: NSView {
     override func layout() {
         super.layout()
         let previewWidth = showsPreview ? (bounds.width * Self.previewShare).rounded() : 0
+        // Everything jumps to its place; Core Animation would stretch each terminal's picture over a quarter second.
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
         sidebar.frame = NSRect(x: 0, y: 0, width: sidebarWidth, height: bounds.height)
         main.frame = NSRect(x: sidebarWidth, y: 0, width: bounds.width - sidebarWidth - previewWidth, height: bounds.height)
         preview.frame = NSRect(x: bounds.width - previewWidth, y: 0, width: previewWidth, height: bounds.height)
+        edge.frame = NSRect(x: sidebarWidth - SidebarEdge.width / 2, y: 0, width: SidebarEdge.width, height: bounds.height)
+        window?.invalidateCursorRects(for: edge)
     }
 }

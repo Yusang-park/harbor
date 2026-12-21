@@ -2,7 +2,6 @@ import SwiftUI
 
 /// The todo queue, the automations and the long-term sessions, beside the sessions. It opens with ⌘B or F1 to F3.
 struct Sidebar: View {
-    static let width: CGFloat = 320
     @ObservedObject var app: AppState
     @ObservedObject var store: WorkspaceStore
     @ObservedObject var todos: TodoStore
