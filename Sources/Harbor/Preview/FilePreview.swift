@@ -53,9 +53,10 @@ struct FilePreviewHeader: View {
             Spacer()
             if let url = app.preview {
                 Button(Labels.openInFinder) { NSWorkspace.shared.activateFileViewerSelecting([url]) }.buttonStyle(.plain)
-                    .foregroundStyle(Color.theme(\.muted))
+                    .foregroundStyle(Color.theme(\.muted)).padding(.horizontal, 6).padding(.vertical, 4).hoverable()
             }
-            Button { app.preview = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain).foregroundStyle(Color.theme(\.muted))
+            Button { app.preview = nil } label: { Image(systemName: "xmark").frame(width: 24, height: 24).contentShape(Rectangle()) }
+                .buttonStyle(.plain).foregroundStyle(Color.theme(\.muted)).hoverable()
         }
         .font(.mono(13))
         .foregroundStyle(Color.theme(\.text))
