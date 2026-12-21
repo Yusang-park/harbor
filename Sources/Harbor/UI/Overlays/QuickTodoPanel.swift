@@ -39,6 +39,12 @@ final class TodoDraft: ObservableObject, KeyOverlay {
 
     func close() { onClose() }
 
+    /// Moves the cursor to the project field and changes the project, by key or by click.
+    func stepProject(by step: Int) {
+        field = .project
+        projectIndex = (projectIndex + step + projects.count) % projects.count
+    }
+
     func save() {
         guard !title.isEmpty else { return NSSound.beep() }
         guard due.trimmingCharacters(in: .whitespaces).isEmpty || dueDay != nil else { return problem = Labels.dueInvalid }
@@ -51,8 +57,8 @@ final class TodoDraft: ObservableObject, KeyOverlay {
         case Shortcut(48, []):
             field = Field.allCases[(Field.allCases.firstIndex(of: field)! + 1) % Field.allCases.count]
             return true
-        case Shortcut(123, []) where field == .project: projectIndex = (projectIndex + projects.count - 1) % projects.count; return true
-        case Shortcut(124, []) where field == .project: projectIndex = (projectIndex + 1) % projects.count; return true
+        case Shortcut(123, []) where field == .project: stepProject(by: -1); return true
+        case Shortcut(124, []) where field == .project: stepProject(by: 1); return true
         default: break
         }
         switch ComposeKeys.handle(event, attachments: attachments) {
@@ -86,7 +92,7 @@ struct QuickTodoPanel: View {
                 .padding(20)
                 HorizontalLine()
                 HStack(spacing: 8) {
-                    ChoiceField(title: Labels.project, value: draft.project, isActive: draft.field == .project)
+                    ChoiceField(title: Labels.project, value: draft.project, isActive: draft.field == .project) { draft.stepProject(by: $0) }
                     VStack(alignment: .leading, spacing: 4) {
                         Text(Labels.dueDay).font(.mono(11)).foregroundStyle(Color.theme(\.dim))
                         TextField("", text: $draft.due, prompt: Text(Labels.dueHint).foregroundStyle(Color.theme(\.dim)))
@@ -116,5 +122,6 @@ struct QuickTodoPanel: View {
         .foregroundStyle(Color.theme(\.text))
         .onShown { focus = .text }
         .onChange(of: draft.field) { _, field in focus = field == .project ? nil : field }
+        .onChange(of: focus) { _, field in if let field { draft.field = field } }
     }
 }

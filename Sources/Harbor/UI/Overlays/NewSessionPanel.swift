@@ -47,11 +47,7 @@ final class NewSessionDraft: ObservableObject, KeyOverlay {
             return true
         }
         if field != .message, shortcut == Shortcut(123, []) || shortcut == Shortcut(124, []) {
-            let step = shortcut == Shortcut(124, []) ? 1 : -1
-            if field == .folder { stepFolder(step) } else {
-                let all = Starter.allCases
-                agent = all[(all.firstIndex(of: agent)! + step + all.count) % all.count]
-            }
+            step(field, by: shortcut == Shortcut(124, []) ? 1 : -1)
             return true
         }
         switch ComposeKeys.handle(event, attachments: attachments) {
@@ -62,6 +58,15 @@ final class NewSessionDraft: ObservableObject, KeyOverlay {
     }
 
     func close() { onClose() }
+
+    /// Moves the cursor to a folder or agent field and changes its value, by key or by click.
+    func step(_ field: Field, by step: Int) {
+        self.field = field
+        if field == .folder { stepFolder(step) } else {
+            let all = Starter.allCases
+            agent = all[(all.firstIndex(of: agent)! + step + all.count) % all.count]
+        }
+    }
 
     /// Past the last folder comes the folder picker.
     private func stepFolder(_ step: Int) {
@@ -109,8 +114,8 @@ struct NewSessionPanel: View {
                 .border(draft.field == .message ? Color.theme(\.accent) : Color.clear)
                 HorizontalLine()
                 HStack(spacing: 8) {
-                    ChoiceField(title: Labels.folder + "  ←→ · " + Labels.otherFolder, value: (draft.folder as NSString).abbreviatingWithTildeInPath, isActive: draft.field == .folder)
-                    ChoiceField(title: Labels.agent, value: draft.agent.title, isActive: draft.field == .agent)
+                    ChoiceField(title: Labels.folder + "  ←→ · " + Labels.otherFolder, value: (draft.folder as NSString).abbreviatingWithTildeInPath, isActive: draft.field == .folder) { draft.step(.folder, by: $0) }
+                    ChoiceField(title: Labels.agent, value: draft.agent.title, isActive: draft.field == .agent) { draft.step(.agent, by: $0) }
                     ChoiceField(title: Labels.slot, value: draft.slot, isActive: false)
                     Spacer()
                 }
@@ -134,5 +139,6 @@ struct NewSessionPanel: View {
         .foregroundStyle(Color.theme(\.text))
         .onShown { isTyping = true }
         .onChange(of: draft.field) { _, field in isTyping = field == .message }
+        .onChange(of: isTyping) { _, typing in if typing { draft.field = .message } }
     }
 }
