@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var center: CenterView!
     private var draft: AnyObject?
     private var previewObserver: Any?
+    private var zoneObserver: Any?
     /// The session whose file link opened the file shown beside the sessions.
     private var previewSessionID: String?
     private let permissions = Permissions()
@@ -86,6 +87,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.startPolling()
         handy.start()
         shortcuts.screen = zone
+        // Out on the tab row or the waiting bar, the terminal lets go of the cursor; back, it takes it again.
+        grid.onTerminalFocus = { [unowned self] in zone.leave() }
+        zoneObserver = zone.$place.sink { [unowned self] place in
+            let isOut = place != .sessions
+            grid.showsFocus = !isOut
+            if isOut { window.makeFirstResponder(nil) } else if overlayView == nil, app.mode == .sessions { grid.focusTerminal() }
+        }
         shortcuts.start(window: window)
         settings.onShortcutsChange = { [unowned self] in dictation.registerHotKey() }
         settings.onVoiceModelChange = { [unowned self] in dictation.applyKeepsLoaded() }

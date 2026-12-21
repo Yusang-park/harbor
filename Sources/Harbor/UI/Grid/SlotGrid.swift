@@ -24,6 +24,10 @@ final class SlotGrid: NSView {
     private var arrivalObserver: AnyCancellable?
     /// Shows where a dragged session will land.
     private let dropMarker = NSView()
+    /// Off while the focus keys point at the tab row or the waiting bar: no session then has the cursor.
+    var showsFocus = true { didSet { paintFocus() } }
+    /// A terminal took the cursor, by a click for one.
+    var onTerminalFocus: () -> Void = {}
     var onWordClick: (String, String) -> Void = { _, _ in }
     var onEmptyClick: () -> Void = {}
     weak var actions: SessionActions?
@@ -41,15 +45,18 @@ final class SlotGrid: NSView {
         voiceObserver = store.$voiceTargetID.sink { [weak self] target in
             self?.attached.forEach { $0.isListening = $0.sessionID == target }
         }
-        focusObserver = store.$focusedID.sink { [weak self] focused in
-            self?.attached.forEach { $0.isFocused = $0.sessionID == focused }
-        }
+        focusObserver = store.$focusedID.sink { [weak self] focused in self?.paintFocus(focused) }
         arrivalObserver = store.$arrivedID.sink { [weak self] arrived in
             self?.attached.forEach { $0.hasArrived = $0.sessionID == arrived }
         }
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
+
+    private func paintFocus(_ focused: String? = nil) {
+        let focused = focused ?? store.focusedID
+        attached.forEach { $0.isFocused = showsFocus && $0.sessionID == focused }
+    }
 
     override var isFlipped: Bool { true }
 
@@ -197,10 +204,13 @@ final class SlotGrid: NSView {
         addSubview(slot)
         attached.append(slot)
         slot.isListening = store.voiceTargetID == id
-        slot.isFocused = store.focusedID == id
+        slot.isFocused = showsFocus && store.focusedID == id
         arrange()
         slot.layoutSubtreeIfNeeded()
-        terminal.onFocus = { [store] in store.focus(id) }
+        terminal.onFocus = { [weak self, store] in
+            store.focus(id)
+            self?.onTerminalFocus()
+        }
         terminal.onWordClick = { [weak self] word in self?.onWordClick(id, word) }
         terminal.namesFile = { [store] word in store.sessions[id].map { FileLink.existing(word, folder: $0.folder) != nil } == true }
         terminal.onLinkHover = { [weak slot] in slot?.showLink($0) }
