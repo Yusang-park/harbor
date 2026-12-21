@@ -64,6 +64,29 @@ final class SurfaceView: NSView {
         ghostty_surface_free(surface)
     }
 
+    /// Keeps the picture on screen for a moment while the terminal changes size, so the clearing and redrawing
+    /// that tmux and the agent do on a resize is not seen.
+    func holdPicture(for seconds: TimeInterval) {
+        guard let layer, let contents = layer.contents else { return }
+        let still = CALayer()
+        still.contents = contents
+        still.contentsGravity = .topLeft
+        still.contentsScale = layer.contentsScale
+        still.backgroundColor = Theme.current.background.cgColor
+        still.frame = layer.bounds
+        still.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.addSublayer(still)
+        CATransaction.commit()
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            still.removeFromSuperlayer()
+            CATransaction.commit()
+        }
+    }
+
     func setVisible(_ visible: Bool) {
         guard let surface else { return }
         ghostty_surface_set_occlusion(surface, visible)
@@ -332,13 +355,14 @@ final class SurfaceView: NSView {
         var text = ghostty_text_s()
         guard ghostty_surface_quicklook_word(surface, &text) else { return nil }
         let word = String(decoding: UnsafeRawBufferPointer(start: text.text, count: Int(text.text_len)), as: UTF8.self)
-        let left = text.tl_px_x, top = text.tl_px_y
+        // tl_px_y is the word's baseline, padding included; the offset counts cells from the top left, row by row.
+        let left = text.tl_px_x, baseline = text.tl_px_y, offset = Int(text.offset_start)
         ghostty_surface_free_text(surface, &text)
-        guard !word.isEmpty else { return nil }
-        // The padding is less than a cell, so whole cells give the word's row and column.
-        let row = Int(top / cellSize.height), column = Int(left / cellSize.width)
+        let columns = Int(ghostty_surface_size(surface).columns)
+        guard !word.isEmpty, columns > 0 else { return nil }
+        let row = offset / columns, column = offset % columns
         let padding = left - CGFloat(column) * cellSize.width
-        let lastColumn = max(Int(bounds.width / cellSize.width) - 1, 0)
+        let lastColumn = columns - 1
         let line = ghostty_selection_s(
             top_left: ghostty_point_s(tag: GHOSTTY_POINT_VIEWPORT, coord: GHOSTTY_POINT_COORD_EXACT, x: 0, y: UInt32(row)),
             bottom_right: ghostty_point_s(tag: GHOSTTY_POINT_VIEWPORT, coord: GHOSTTY_POINT_COORD_EXACT, x: UInt32(lastColumn), y: UInt32(row)),
@@ -348,8 +372,9 @@ final class SurfaceView: NSView {
         let lineString = String(decoding: UnsafeRawBufferPointer(start: lineText.text, count: Int(lineText.text_len)), as: UTF8.self)
         ghostty_surface_free_text(surface, &lineText)
         guard let token = PathToken.around(word, near: column, in: lineString) else { return nil }
-        let rect = NSRect(x: padding + CGFloat(token.column) * cellSize.width, y: bounds.height - top - cellSize.height,
-                          width: CGFloat(PathToken.columns(token.text)) * cellSize.width, height: cellSize.height)
+        // Two points tall from the baseline down: the underline is drawn along its bottom edge.
+        let rect = NSRect(x: padding + CGFloat(token.column) * cellSize.width, y: bounds.height - baseline - 2,
+                          width: CGFloat(PathToken.columns(token.text)) * cellSize.width, height: 2)
         return (token.text, rect)
     }
 

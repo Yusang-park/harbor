@@ -154,6 +154,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sidebar.safeAreaRegions = []
         sidebarHost = sidebar
         center = CenterView(main: grid, sidebar: sidebar, preview: preview)
+        center.willResizeMain = { [grid] in grid.holdPictures() }
         let bottom = NSHostingView(rootView: WaitingBar(store: store, zone: zone))
         top.sizingOptions = []
         bottom.sizingOptions = []

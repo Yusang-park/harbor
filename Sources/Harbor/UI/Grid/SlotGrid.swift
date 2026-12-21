@@ -83,6 +83,13 @@ final class SlotGrid: NSView {
         needsDisplay = true
     }
 
+    /// Before the sessions change size all at once, such as when the sidebar opens.
+    func holdPictures() {
+        attached.filter { !$0.isHidden }.forEach { $0.terminal.holdPicture(for: Self.resizeHold) }
+    }
+
+    static let resizeHold: TimeInterval = 0.3
+
     func focusTerminal() {
         guard let slot = attached.first(where: { $0.sessionID == store.focusedID }), window?.firstResponder !== slot.terminal else { return }
         window?.makeFirstResponder(slot.terminal)

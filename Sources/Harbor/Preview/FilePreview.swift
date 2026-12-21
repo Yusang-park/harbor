@@ -70,7 +70,10 @@ final class CenterView: NSView {
     let preview: FilePreview
     var showsPreview = false { didSet { preview.isHidden = !showsPreview; needsLayout = true } }
     /// The sidebar pushes the sessions over rather than covering them; zero while it is closed.
+    /// Called just before the sessions are pushed over, to hide their redraw.
+    var willResizeMain: () -> Void = {}
     var sidebarWidth: CGFloat = 0 {
+        willSet { if newValue != sidebarWidth { willResizeMain() } }
         didSet {
             sidebar.isHidden = sidebarWidth == 0
             edge.isHidden = sidebarWidth == 0
