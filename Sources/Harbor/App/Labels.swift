@@ -25,6 +25,35 @@ enum Labels {
     static var save: String { pick("저장", "Save") }
     static var name: String { pick("이름", "Name") }
     static var closeQuestion: String { pick("이 세션을 닫을까요?", "Close this session?") }
+    static var permissions: String { pick("권한", "Permissions") }
+    static var permissionsLead: String {
+        pick("세션 속 에이전트는 Mac 곳곳의 파일을 엽니다. 미리 허용해 두면 macOS가 매번 묻지 않습니다.",
+             "Agents in your sessions open files all over your Mac. Allow these once, and macOS stops asking each time.")
+    }
+    static var fullDiskHint: String {
+        pick("설정 열기를 누르면 Finder에 Harbor가 함께 표시됩니다. 목록에 Harbor가 없으면 끌어다 놓고 스위치를 켜세요.",
+             "Open Settings also shows Harbor in Finder. If Harbor is not in the list, drag it in, then turn it on.")
+    }
+    static var allowed: String { pick("허용됨", "Allowed") }
+    static var later: String { pick("나중에", "Later") }
+    static func permissionTitle(_ kind: Permissions.Kind) -> String {
+        switch kind {
+        case .fullDisk: pick("전체 디스크 접근 권한", "Full Disk Access")
+        case .microphone: pick("마이크", "Microphone")
+        }
+    }
+    static func permissionDetail(_ kind: Permissions.Kind) -> String {
+        switch kind {
+        case .fullDisk: pick("다른 앱의 파일을 열 때 macOS가 묻지 않습니다.", "macOS no longer asks when other apps' files are opened.")
+        case .microphone: pick("받아쓰기에 사용합니다.", "Used for dictation.")
+        }
+    }
+    static func permissionAction(_ kind: Permissions.Kind) -> String {
+        switch kind {
+        case .fullDisk: pick("설정 열기", "Open Settings")
+        case .microphone: pick("허용", "Allow")
+        }
+    }
     static var closeTab: String { pick("탭 닫기", "Close tab") }
     static var closeTabQuestion: String { pick("이 탭을 닫을까요?", "Close this tab?") }
     static func closeTabDetail(_ count: Int) -> String {

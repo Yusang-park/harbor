@@ -33,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var previewObserver: Any?
     /// The session whose file link opened the file shown beside the sessions.
     private var previewSessionID: String?
+    private let permissions = Permissions()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Theme.registerFonts()
@@ -91,12 +92,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         automations.start()
         todos.load()
         usage.start()
+        if !permissions.isComplete { askPermissions() }
+    }
+
+    private func askPermissions() {
+        let draft = PermissionsDraft(permissions, onClose: { [unowned self] in closeOverlay() })
+        show(PermissionsPanel(draft: draft), keys: draft)
+        self.draft = draft
     }
 
     func applicationWillTerminate(_ notification: Notification) { dictation.stop() }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
-    func applicationDidBecomeActive(_ notification: Notification) { engine.setFocused(true); store.refresh() }
+    func applicationDidBecomeActive(_ notification: Notification) {
+        engine.setFocused(true)
+        store.refresh()
+        // Coming back from System Settings.
+        permissions.refresh()
+        if permissions.isComplete, draft is PermissionsDraft { closeOverlay() }
+    }
     func applicationDidResignActive(_ notification: Notification) { engine.setFocused(false) }
 
     private func buildWindow() {
