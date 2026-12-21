@@ -64,17 +64,21 @@ struct FilePreviewHeader: View {
 @MainActor
 final class CenterView: NSView {
     private static let previewShare: CGFloat = 0.4
-    let main: [NSView]
+    let main: NSView
+    let sidebar: NSView
     let preview: FilePreview
     var showsPreview = false { didSet { preview.isHidden = !showsPreview; needsLayout = true } }
+    /// The sidebar pushes the sessions over rather than covering them; zero while it is closed.
+    var sidebarWidth: CGFloat = 0 { didSet { sidebar.isHidden = sidebarWidth == 0; needsLayout = true } }
 
-    init(main: [NSView], preview: FilePreview) {
+    init(main: NSView, sidebar: NSView, preview: FilePreview) {
         self.main = main
+        self.sidebar = sidebar
         self.preview = preview
         super.init(frame: .zero)
-        main.forEach(addSubview)
-        addSubview(preview)
+        [sidebar, main, preview].forEach(addSubview)
         preview.isHidden = true
+        sidebar.isHidden = true
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
@@ -84,7 +88,8 @@ final class CenterView: NSView {
     override func layout() {
         super.layout()
         let previewWidth = showsPreview ? (bounds.width * Self.previewShare).rounded() : 0
-        main.forEach { $0.frame = NSRect(x: 0, y: 0, width: bounds.width - previewWidth, height: bounds.height) }
+        sidebar.frame = NSRect(x: 0, y: 0, width: sidebarWidth, height: bounds.height)
+        main.frame = NSRect(x: sidebarWidth, y: 0, width: bounds.width - sidebarWidth - previewWidth, height: bounds.height)
         preview.frame = NSRect(x: bounds.width - previewWidth, y: 0, width: previewWidth, height: bounds.height)
     }
 }

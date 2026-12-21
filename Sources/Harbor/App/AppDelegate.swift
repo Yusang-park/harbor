@@ -26,9 +26,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let todos = TodoStore()
     private lazy var automationModel = AutomationScreenModel(store: automations)
     private lazy var longTermModel = LongTermModel(store: store)
-    private lazy var todoModel = TodoBoardModel(todos: todos, automations: automations)
+    private lazy var todoModel = TodoBoardModel(todos: todos)
+    private lazy var sidebarKeys = SidebarKeys(app: app, lists: [.todo: todoModel, .automations: automationModel, .longTerm: longTermModel])
     private lazy var preview = FilePreview(app: app)
-    private var screenHost: NSView!
+    private var sidebarHost: NSView!
+    private var fullScreenObservers: [Any] = []
     private var center: CenterView!
     private var draft: AnyObject?
     private var previewObserver: Any?
@@ -62,7 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.onFocusChange = { [grid] in grid.focusTerminal() }
         store.onRemove = { [grid] in grid.detach($0) }
         store.onOpenAutomation = { [unowned self] id in
-            setMode(.automations)
+            openSidebar(.automations)
             automationModel.select(id)
         }
         store.onDismissAutomation = { [automations] in automations.markRead($0) }
@@ -80,18 +82,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             preview.show(url)
             center.showsPreview = url != nil
         }
-        shortcuts.onMode = { [unowned self] in setMode($0) }
+        shortcuts.onSidebar = { [unowned self] in pressSidebarKey($0) }
+        sidebarKeys.onSelect = { [unowned self] in openSidebar($0) }
+        sidebarKeys.onLeave = { [unowned self] in leaveSidebar() }
         dictation.fieldTarget = { [unowned self] in overlayView == nil ? nil : window.firstResponder as? NSTextView }
         grid.reload()
         grid.focusTerminal()
         store.startPolling()
         shortcuts.screen = zone
         // Out on the tab row or the waiting bar, the terminal lets go of the cursor; back, it takes it again.
-        grid.onTerminalFocus = { [unowned self] in zone.leave() }
+        grid.onTerminalFocus = { [unowned self] in
+            zone.leave()
+            releaseSidebarCursor()
+        }
         zoneObserver = zone.$place.sink { [unowned self] place in
             let isOut = place != .sessions
             grid.showsFocus = !isOut
-            if isOut { window.makeFirstResponder(nil) } else if overlayView == nil, app.mode == .sessions { grid.focusTerminal() }
+            if isOut { window.makeFirstResponder(nil) } else if overlayView == nil, !app.sidebarHasCursor { grid.focusTerminal() }
         }
         shortcuts.start(window: window)
         settings.onShortcutsChange = { [unowned self] in dictation.registerHotKey() }
@@ -128,13 +135,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let content = NSView()
         let top = NSHostingView(rootView: TopBars(app: app, store: store, usage: usage, automations: automations, todos: todos, row: tabRow, zone: zone, settings: settings, actions: self))
         tabRow.view = top
-        let screens = NSHostingView(rootView: ModeScreen(app: app, store: store, automations: automations, todos: todos,
-                                                         automationModel: automationModel, longTermModel: longTermModel, todoModel: todoModel))
-        screens.sizingOptions = []
-        screens.safeAreaRegions = []
-        screens.isHidden = true
-        screenHost = screens
-        center = CenterView(main: [grid, screens], preview: preview)
+        let sidebar = NSHostingView(rootView: Sidebar(app: app, store: store, todos: todos, automations: automations, todoModel: todoModel,
+                                                      automationModel: automationModel, longTermModel: longTermModel) { [unowned self] in openSidebar($0) })
+        sidebar.sizingOptions = []
+        sidebar.safeAreaRegions = []
+        sidebarHost = sidebar
+        center = CenterView(main: grid, sidebar: sidebar, preview: preview)
         let bottom = NSHostingView(rootView: WaitingBar(store: store, zone: zone))
         top.sizingOptions = []
         bottom.sizingOptions = []
@@ -172,6 +178,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !window.setFrameUsingName(Self.frameName) { window.setFrame(frame, display: false) }
         window.layoutIfNeeded()
         window.makeKeyAndOrderFront(nil)
+        watchFullScreen()
     }
 
     private func perform(_ action: ShortcutAction) -> Bool {
@@ -195,13 +202,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .dictate: return false
         case .newTodo: openQuickTodo()
         case .toggleLongTerm: toggleLongTerm()
+        case .toggleSidebar: toggleSidebar()
         }
         return true
     }
 
     /// On the sessions screen the focus keys also reach the tab row and the waiting bar.
     private func moveFocus(_ direction: TabLayout.Direction) {
-        if app.mode == .sessions { zone.move(direction) } else { store.moveFocus(direction) }
+        guard app.sidebarHasCursor else { return zone.move(direction) }
+        if direction == .right { leaveSidebar() }
     }
 
     // MARK: Overlays
@@ -229,25 +238,66 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The cursor goes back to the sessions, or to the screen shown instead of them.
     private func restoreFocus() {
-        if app.mode == .sessions { grid.focusTerminal() } else { window.makeFirstResponder(screenHost) }
+        if app.sidebarHasCursor { window.makeFirstResponder(sidebarHost) } else { grid.focusTerminal() }
     }
 
     // MARK: Modes
 
-    func setMode(_ mode: Mode) {
+    // MARK: Sidebar
+
+    func toggleSidebar() {
+        if app.sidebar == nil { openSidebar(.todo) } else { closeSidebar() }
+    }
+
+    /// F1 to F3 open the sidebar on their tab; pressed again there, they close it.
+    private func pressSidebarKey(_ tab: SidebarTab) {
+        if app.sidebar == tab, app.sidebarHasCursor { closeSidebar() } else { openSidebar(tab) }
+    }
+
+    /// Shows the tab and gives the sidebar the cursor.
+    private func openSidebar(_ tab: SidebarTab) {
         if peek != nil { closePeek() }
         zone.leave()
-        app.mode = mode
-        grid.isHidden = mode != .sessions
-        screenHost.isHidden = mode == .sessions
-        shortcuts.screen = switch mode {
-        case .sessions: zone
-        case .automations: automationModel
-        case .longTerm: longTermModel
-        case .todo: todoModel
-        }
-        if mode == .sessions { grid.reload() }
+        app.sidebar = tab
+        app.sidebarHasCursor = true
+        center.sidebarWidth = Sidebar.width
+        shortcuts.screen = sidebarKeys
         restoreFocus()
+    }
+
+    private func closeSidebar() {
+        app.sidebar = nil
+        center.sidebarWidth = 0
+        leaveSidebar()
+    }
+
+    /// The sessions take the cursor back; the sidebar stays open.
+    private func leaveSidebar() {
+        releaseSidebarCursor()
+        restoreFocus()
+    }
+
+    private func releaseSidebarCursor() {
+        app.sidebarHasCursor = false
+        shortcuts.screen = zone
+    }
+
+    // MARK: Full screen
+
+    /// Full screen hides the window buttons, so the top row moves left; the bar that slides down takes the theme.
+    private func watchFullScreen() {
+        let center = NotificationCenter.default
+        fullScreenObservers = [
+            center.addObserver(forName: NSWindow.willEnterFullScreenNotification, object: window, queue: .main) { [unowned self] _ in
+                MainActor.assumeIsolated { app.isFullScreen = true }
+            },
+            center.addObserver(forName: NSWindow.didEnterFullScreenNotification, object: window, queue: .main) { [unowned self] _ in
+                MainActor.assumeIsolated { FullScreenTitlebar.paint(window) }
+            },
+            center.addObserver(forName: NSWindow.willExitFullScreenNotification, object: window, queue: .main) { [unowned self] _ in
+                MainActor.assumeIsolated { app.isFullScreen = false }
+            },
+        ]
     }
 
     private func toggleLongTerm() {
@@ -255,14 +305,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             closePeek()
             return store.toggleLongTerm(id)
         }
-        if app.mode == .longTerm, let id = longTermModel.selected { return store.toggleLongTerm(id) }
+        if app.sidebar == .longTerm, app.sidebarHasCursor, let id = longTermModel.selected { return store.toggleLongTerm(id) }
         store.focusedID.map(store.toggleLongTerm)
     }
 
     // MARK: Windows
 
     func openNewSession(text: String = "", folder: String? = nil) {
-        if app.mode != .sessions { setMode(.sessions) }
         var folders = store.recentFolders
         if let folder {
             folders.removeAll { $0 == folder }
@@ -333,7 +382,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let run = automation.lastRun, let id = run.conversation, let conversation = Conversation(agent: .claude, id: id) else {
             return NSSound.beep()
         }
-        setMode(.sessions)
+        leaveSidebar()
         store.addSession(in: automation.folder, command: conversation.resumeCommand)
     }
 

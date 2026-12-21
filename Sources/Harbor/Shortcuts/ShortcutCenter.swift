@@ -17,9 +17,9 @@ extension KeyOverlay {
 @MainActor
 final class ShortcutCenter {
     weak var overlay: KeyOverlay?
-    /// The keys of the screen shown instead of the sessions.
+    /// The keys of what has the cursor: the sessions' tab row and waiting bar, or the sidebar.
     weak var screen: KeyOverlay?
-    var onMode: (Mode) -> Void = { _ in }
+    var onSidebar: (SidebarTab) -> Void = { _ in }
     private let settings: SettingsStore
     private let store: WorkspaceStore
     /// Returns false when the action does not apply, so the terminal gets the key.
@@ -59,7 +59,7 @@ final class ShortcutCenter {
             if shortcut == Shortcut(shortcut.keyCode, .command) { store.selectTab(index: index); return true }
             if shortcut == Shortcut(shortcut.keyCode, .option) { store.openWaiting(index: index); return true }
         }
-        if let mode = Mode.allCases.first(where: { $0.shortcut == shortcut }) { onMode(mode); return true }
+        if let tab = SidebarTab.allCases.first(where: { $0.shortcut == shortcut }) { onSidebar(tab); return true }
         guard let action = settings.action(for: shortcut) else { return false }
         return event.isARepeat || perform(action)
     }

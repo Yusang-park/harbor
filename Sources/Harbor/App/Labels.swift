@@ -129,6 +129,9 @@ enum Labels {
     static var automations: String { pick("오토메이션", "Automations") }
     static var longTerm: String { pick("장기", "Long-term") }
     static var todo: String { pick("할 일", "Todos") }
+    static var toggleSidebar: String { pick("사이드바 열기·닫기", "Show or hide the sidebar") }
+    static var upNext: String { pick("다음", "Up next") }
+    static var switchTab: String { pick("탭", "Tab") }
     static let claude = "Claude"
     static let codex = "Codex"
     static let claudeCode = "Claude Code"
@@ -206,6 +209,7 @@ enum Labels {
     static var openInFinder: String { pick("Finder에서 보기", "Show in Finder") }
     static var noProject: String { pick("프로젝트 없음", "No project") }
 
+    static func shortUsage(_ letter: String, _ window: UsageMeter.Window) -> String { window == .fiveHours ? letter : letter + pick("주", "w") }
     static func window(_ window: UsageMeter.Window) -> String { window == .fiveHours ? pick("5시간", "5h") : pick("주간", "week") }
     static func automationCount(_ count: Int, running: Int) -> String {
         let total = pick("오토메이션 \(count)개", count == 1 ? "1 automation" : "\(count) automations")
