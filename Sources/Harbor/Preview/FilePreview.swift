@@ -59,6 +59,8 @@ final class FilePreview: NSView {
         if outline.superlayer == nil {
             wantsLayer = true
             outline.borderColor = Theme.current.accent.cgColor
+            // The outline jumps on and off and to its new size, as a session's does.
+            outline.actions = ["borderWidth": NSNull(), "bounds": NSNull(), "position": NSNull(), "frame": NSNull(), "hidden": NSNull()]
             outline.zPosition = 10
             layer?.addSublayer(outline)
         }
