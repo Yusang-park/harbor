@@ -344,6 +344,11 @@ final class SurfaceView: NSView {
         case .pressed where bringsHarborForward: break
         case .pressed(let start):
             clearSelection()
+            // A click on a file opens it in Harbor and stops here: passed on, Claude Code would open its own viewer too.
+            if let link = linkUnderMouse(), namesFile(link.text) {
+                leftButton = .up
+                return onWordClick(link.text)
+            }
             // Links open only when the click does not go to the program.
             let extra: NSEvent.ModifierFlags = event.modifierFlags.contains(.command) ? .shift : []
             button(start, GHOSTTY_MOUSE_PRESS, GHOSTTY_MOUSE_LEFT, adding: extra)
