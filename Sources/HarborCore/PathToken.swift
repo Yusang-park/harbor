@@ -2,7 +2,8 @@ import Foundation
 
 /// Ghostty's word under the mouse stops at "/", "-" and the like, so a path is read whole from its line.
 public enum PathToken {
-    private static let stops = CharacterSet.whitespaces.union(CharacterSet(charactersIn: "'\"`()[]{}<>,;|"))
+    /// Ghostty reads a blank cell inside a line as NUL, so control characters end a path as spaces do.
+    private static let stops = CharacterSet.whitespaces.union(.controlCharacters).union(CharacterSet(charactersIn: "'\"`()[]{}<>,;|"))
 
     /// The run of path characters in `line` around the word that starts near `column`, and the column it starts at.
     public static func around(_ word: String, near column: Int, in line: String) -> (text: String, column: Int)? {
@@ -18,6 +19,34 @@ public enum PathToken {
         while lower > 0, !isStop(characters[lower - 1]) { lower -= 1 }
         while upper < characters.count, !isStop(characters[upper]) { upper += 1 }
         return (String(characters[lower..<upper]), columns(characters[..<lower]))
+    }
+
+    /// The first run of path characters on a line, for a path the agent carried over from the line above.
+    public static func first(in line: String) -> (text: String, column: Int)? {
+        let characters = Array(line)
+        guard let lower = characters.firstIndex(where: { !isStop($0) }) else { return nil }
+        let upper = characters[lower...].firstIndex(where: isStop) ?? characters.count
+        return (String(characters[lower..<upper]), columns(characters[..<lower]))
+    }
+
+    /// The last run of path characters on a line, for a path that goes on on the line below.
+    public static func last(in line: String) -> (text: String, column: Int)? {
+        let characters = Array(line)
+        guard let end = characters.lastIndex(where: { !isStop($0) }) else { return nil }
+        let lower = (characters[...end].lastIndex(where: isStop) ?? -1) + 1
+        return (String(characters[lower...end]), columns(characters[..<lower]))
+    }
+
+    /// Whether a line holds nothing but blanks before `column`, so its first path may continue one from above.
+    public static func isIndent(of line: String, before column: Int) -> Bool {
+        let characters = Array(line)
+        var used = 0
+        for character in characters {
+            if used >= column { return true }
+            guard isStop(character), character != "|" else { return false }
+            used += isWide(character) ? 2 : 1
+        }
+        return true
     }
 
     /// How many terminal cells the text takes: East Asian wide characters take two.

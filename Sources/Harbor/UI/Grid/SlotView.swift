@@ -10,7 +10,8 @@ final class SlotView: NSView {
     private let handle = GrabHandle()
     private let outline = CALayer()
     /// Underlines the file name under the pointer.
-    private let linkLine = NSView()
+    /// One underline for each line a hovered path takes.
+    private var linkLines: [NSView] = []
 
     init(store: WorkspaceStore, sessionID: String, terminal: SurfaceView, actions: SessionActions?,
          onDrag: @escaping (NSEvent, NSImage) -> Void) {
@@ -34,10 +35,6 @@ final class SlotView: NSView {
         addSubview(header)
         addSubview(terminal)
         addSubview(handle)
-        linkLine.wantsLayer = true
-        linkLine.layer!.backgroundColor = Theme.current.text.cgColor
-        linkLine.isHidden = true
-        addSubview(linkLine)
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
         outline.zPosition = 1
         layer!.addSublayer(outline)
@@ -89,11 +86,20 @@ final class SlotView: NSView {
     override func mouseExited(with event: NSEvent) { handle.isHidden = true }
 
     /// `span` is in the terminal's coordinates.
-    func showLink(_ span: NSRect?) {
-        guard let span else { return linkLine.isHidden = true }
-        let frame = convert(span, from: terminal)
-        linkLine.frame = NSRect(x: frame.minX, y: frame.maxY - 1, width: frame.width, height: 1)
-        linkLine.isHidden = false
+    func showLink(_ spans: [NSRect]) {
+        while linkLines.count < spans.count {
+            let line = NSView()
+            line.wantsLayer = true
+            line.layer!.backgroundColor = Theme.current.text.cgColor
+            addSubview(line)
+            linkLines.append(line)
+        }
+        for (index, line) in linkLines.enumerated() {
+            line.isHidden = index >= spans.count
+            guard index < spans.count else { continue }
+            let frame = convert(spans[index], from: terminal)
+            line.frame = NSRect(x: frame.minX, y: frame.maxY - 1, width: frame.width, height: 1)
+        }
     }
 
     private func focusTerminal() { window?.makeFirstResponder(terminal) }

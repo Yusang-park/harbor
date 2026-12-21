@@ -30,11 +30,47 @@ final class FilePreview: NSView {
     var hasKeys: Bool { (window?.firstResponder as? NSView)?.isDescendant(of: self) == true }
 
     override var acceptsFirstResponder: Bool { true }
-    override func mouseDown(with event: NSEvent) { window?.makeFirstResponder(self) }
+    private var responder: NSKeyValueObservation?
+
+    /// Any click inside the file, on its header or on the picture, gives it the keys.
+    private var clicks: Any?
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let clicks { NSEvent.removeMonitor(clicks) }
+        // The picture itself may take the keys after the click, so the outline follows the window's responder.
+        responder = window?.observe(\.firstResponder) { [weak self] _, _ in
+            MainActor.assumeIsolated { self.map { $0.showsKeys($0.hasKeys) } }
+        }
+        clicks = window.map { window in
+            NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+                guard let self, event.window === window, !self.isHiddenOrHasHiddenAncestor,
+                      self.bounds.contains(self.convert(event.locationInWindow, from: nil)) else { return event }
+                window.makeFirstResponder(self)
+                return event
+            }
+        }
+    }
+
+    /// An accent outline while the file has the keys, as a session has.
+    private let outline = CALayer()
+    private func showsKeys(_ shows: Bool) {
+        if outline.superlayer == nil {
+            wantsLayer = true
+            outline.borderColor = Theme.current.accent.cgColor
+            outline.zPosition = 10
+            layer?.addSublayer(outline)
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        outline.frame = bounds
+        outline.borderWidth = shows ? 1 : 0
+        CATransaction.commit()
+    }
 
     override func layout() {
         super.layout()
         header.frame = NSRect(x: 0, y: 0, width: bounds.width, height: Self.headerHeight)
+        outline.frame = bounds
         preview.frame = NSRect(x: 0, y: Self.headerHeight, width: bounds.width, height: bounds.height - Self.headerHeight)
     }
 

@@ -78,7 +78,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         automationModel.onDelete = { [unowned self] in deleteAutomation($0) }
         longTermModel.onOpen = { [unowned self] in showPeek($0) }
         todoModel.onStart = { [unowned self] in startSession(for: $0) }
-        todoModel.onEdit = { [unowned self] in editTodo($0) }
+        // The open todo, clicked or entered again, closes.
+        todoModel.onEdit = { [unowned self] item in
+            if overlayIsDocked, overlayView != nil, (draft as? TodoDraft)?.original?.id == item.id { return closeOverlay() }
+            editTodo(item)
+        }
         grid.onWordClick = { [unowned self] in showFile(named: $1, from: $0) }
         grid.onEmptyClick = { [unowned self] in openNewSession() }
         grid.actions = self
@@ -93,8 +97,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // A clicked file closes on Esc or ⌘W by itself, without asking.
         shortcuts.first = { [unowned self] event in
-            guard app.preview != nil, preview.hasKeys else { return false }
             let shortcut = Shortcut(event)
+            // The todo editor beside the sidebar keeps the typing keys, but not the sidebar's own keys.
+            if overlayIsDocked, overlayView != nil {
+                if shortcut == settings.shortcuts[.toggleSidebar] { closeSidebar(); return true }
+                if let tab = SidebarTab.allCases.first(where: { $0.shortcut == shortcut }) {
+                    if app.sidebar == tab { closeOverlay() } else { openSidebar(tab) }
+                    return true
+                }
+                if shortcut == settings.shortcuts[.closeSession] { closeOverlay(); return true }
+            }
+            guard app.preview != nil, preview.hasKeys else { return false }
             guard shortcut == Shortcut(53, []) || shortcut == settings.shortcuts[.closeSession] else { return false }
             app.preview = nil
             return true

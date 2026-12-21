@@ -13,7 +13,7 @@ final class SurfaceView: NSView {
     /// Whether a word names a file, so it is underlined under the pointer.
     var namesFile: (String) -> Bool = { _ in false }
     /// The file name under the pointer, in this view's coordinates, or nil when there is none.
-    var onLinkHover: (NSRect?) -> Void = { _ in }
+    var onLinkHover: ([NSRect]) -> Void = { _ in }
     /// The last word under the pointer and whether it names a file, so a file is looked up once per word.
     private var hoveredWord: (text: String, isFile: Bool)?
     private(set) var surface: ghostty_surface_t?
@@ -145,7 +145,7 @@ final class SurfaceView: NSView {
     // MARK: Keyboard
 
     override func keyDown(with event: NSEvent) {
-        onLinkHover(nil)
+        onLinkHover([])
         guard let surface else { return }
         let wanted = GhosttyInput.flags(ghostty_surface_key_translation_mods(surface, GhosttyInput.mods(event.modifierFlags)))
         var translationMods = event.modifierFlags
@@ -360,7 +360,9 @@ final class SurfaceView: NSView {
 
     /// The path at the last mouse position, read whole from its line, and where it sits in the view.
     /// Ghostty's own word stops at "/" and "-", so it only says where to look.
-    private func linkUnderMouse() -> (text: String, rect: NSRect)? {
+    /// The file path under the pointer and the spans to underline. A long path the agent broke over several lines,
+    /// carrying on at the indent of the next, is read whole.
+    private func linkUnderMouse() -> (text: String, rects: [NSRect])? {
         guard let surface, cellSize.width > 0, cellSize.height > 0 else { return nil }
         var text = ghostty_text_s()
         guard ghostty_surface_quicklook_word(surface, &text) else { return nil }
@@ -368,24 +370,59 @@ final class SurfaceView: NSView {
         // tl_px_y is the word's baseline, padding included; the offset counts cells from the top left, row by row.
         let left = text.tl_px_x, baseline = text.tl_px_y, offset = Int(text.offset_start)
         ghostty_surface_free_text(surface, &text)
-        let columns = Int(ghostty_surface_size(surface).columns)
+        let size = ghostty_surface_size(surface)
+        let columns = Int(size.columns), rows = Int(size.rows)
         guard !word.isEmpty, columns > 0 else { return nil }
         let row = offset / columns, column = offset % columns
         let padding = left - CGFloat(column) * cellSize.width
-        let lastColumn = columns - 1
+        guard let line = readRow(row, columns: columns), let token = PathToken.around(word, near: column, in: line) else { return nil }
+        var pieces = [LinkPiece(row: row, text: token.text, column: token.column)]
+        var hovered = 0
+        // Up to three lines on either side, while each piece runs to the right edge and the next starts at an indent.
+        while hovered < 3, pieces[0].row > 0, PathToken.isIndent(of: readRow(pieces[0].row, columns: columns) ?? "", before: pieces[0].column),
+              let above = readRow(pieces[0].row - 1, columns: columns), let last = PathToken.last(in: above) {
+            let piece = LinkPiece(row: pieces[0].row - 1, text: last.text, column: last.column)
+            guard piece.reachesEnd(of: columns) else { break }
+            pieces.insert(piece, at: 0)
+            hovered += 1
+        }
+        while pieces.count - hovered < 4, let bottom = pieces.last, bottom.row + 1 < rows, bottom.reachesEnd(of: columns),
+              let below = readRow(bottom.row + 1, columns: columns), let first = PathToken.first(in: below) {
+            pieces.append(LinkPiece(row: bottom.row + 1, text: first.text, column: first.column))
+        }
+        // The longest run of lines through the hovered one that names a file: the next line may be ordinary text.
+        var used = pieces[hovered...hovered]
+        if pieces.count > 1 {
+            search: for length in stride(from: pieces.count, to: 1, by: -1) {
+                for start in max(0, hovered - length + 1)...hovered where start + length <= pieces.count {
+                    let range = pieces[start..<start + length]
+                    if namesFile(range.map(\.text).joined()) { used = range; break search }
+                }
+            }
+        }
+        // Two points tall from each baseline down: the underline is drawn along its bottom edge.
+        let rects = used.map { piece -> NSRect in
+            NSRect(x: padding + CGFloat(piece.column) * cellSize.width, y: bounds.height - baseline - CGFloat(piece.row - row) * cellSize.height - 2,
+                   width: CGFloat(PathToken.columns(piece.text)) * cellSize.width, height: 2)
+        }
+        return (used.map(\.text).joined(), Array(rects))
+    }
+
+    private struct LinkPiece {
+        let row: Int, text: String, column: Int
+        func reachesEnd(of columns: Int) -> Bool { column + PathToken.columns(text) >= columns - 1 }
+    }
+
+    private func readRow(_ row: Int, columns: Int) -> String? {
+        guard let surface else { return nil }
         let line = ghostty_selection_s(
             top_left: ghostty_point_s(tag: GHOSTTY_POINT_VIEWPORT, coord: GHOSTTY_POINT_COORD_EXACT, x: 0, y: UInt32(row)),
-            bottom_right: ghostty_point_s(tag: GHOSTTY_POINT_VIEWPORT, coord: GHOSTTY_POINT_COORD_EXACT, x: UInt32(lastColumn), y: UInt32(row)),
+            bottom_right: ghostty_point_s(tag: GHOSTTY_POINT_VIEWPORT, coord: GHOSTTY_POINT_COORD_EXACT, x: UInt32(columns - 1), y: UInt32(row)),
             rectangle: false)
-        var lineText = ghostty_text_s()
-        guard ghostty_surface_read_text(surface, line, &lineText) else { return nil }
-        let lineString = String(decoding: UnsafeRawBufferPointer(start: lineText.text, count: Int(lineText.text_len)), as: UTF8.self)
-        ghostty_surface_free_text(surface, &lineText)
-        guard let token = PathToken.around(word, near: column, in: lineString) else { return nil }
-        // Two points tall from the baseline down: the underline is drawn along its bottom edge.
-        let rect = NSRect(x: padding + CGFloat(token.column) * cellSize.width, y: bounds.height - baseline - 2,
-                          width: CGFloat(PathToken.columns(token.text)) * cellSize.width, height: 2)
-        return (token.text, rect)
+        var text = ghostty_text_s()
+        guard ghostty_surface_read_text(surface, line, &text) else { return nil }
+        defer { ghostty_surface_free_text(surface, &text) }
+        return String(decoding: UnsafeRawBufferPointer(start: text.text, count: Int(text.text_len)), as: UTF8.self)
     }
 
     private func startSelecting(at event: NSEvent) {
@@ -429,12 +466,18 @@ final class SurfaceView: NSView {
         showLinkUnderMouse()
     }
 
-    override func mouseExited(with event: NSEvent) { onLinkHover(nil) }
+    override func mouseExited(with event: NSEvent) { onLinkHover([]) }
 
     private func showLinkUnderMouse() {
-        guard let link = linkUnderMouse() else { return onLinkHover(nil) }
+        guard let link = linkUnderMouse() else { return showLink([]) }
         if hoveredWord?.text != link.text { hoveredWord = (link.text, namesFile(link.text)) }
-        onLinkHover(hoveredWord?.isFile == true ? link.rect : nil)
+        showLink(hoveredWord?.isFile == true ? link.rects : [])
+    }
+
+    /// Underlines a file under the pointer and turns the pointer into a hand, as a link does in a browser.
+    private func showLink(_ rects: [NSRect]) {
+        onLinkHover(rects)
+        (rects.isEmpty ? NSCursor.iBeam : NSCursor.pointingHand).set()
     }
     override func rightMouseDragged(with event: NSEvent) { position(event) }
     override func otherMouseDragged(with event: NSEvent) { position(event) }
@@ -453,7 +496,7 @@ final class SurfaceView: NSView {
     }
 
     override func scrollWheel(with event: NSEvent) {
-        onLinkHover(nil)
+        onLinkHover([])
         guard let surface else { return }
         let speed = event.hasPreciseScrollingDeltas ? 2.0 : 1.0
         ghostty_surface_mouse_scroll(surface, event.scrollingDeltaX * speed, event.scrollingDeltaY * speed, GhosttyInput.scrollMods(event))

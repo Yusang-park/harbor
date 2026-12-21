@@ -24,4 +24,17 @@ final class PathTokenTests: XCTestCase {
     func testWideCharactersTakeTwoColumns() {
         XCTAssertEqual(PathToken.columns("한a"), 3)
     }
+
+    func testBlankCellsReadAsNulEndThePath() {
+        let line = "see /tmp/a-b/c.png\0\0\0\0"
+        XCTAssertEqual(PathToken.around("c", near: 13, in: line)?.text, "/tmp/a-b/c.png")
+    }
+
+    func testFirstAndLastRunsOfALine() {
+        XCTAssertEqual(PathToken.first(in: "    after.png now")?.text, "after.png")
+        XCTAssertEqual(PathToken.first(in: "    after.png now")?.column, 4)
+        XCTAssertEqual(PathToken.last(in: "  see /tmp/shots/before-")?.text, "/tmp/shots/before-")
+        XCTAssertTrue(PathToken.isIndent(of: "    after.png", before: 4))
+        XCTAssertFalse(PathToken.isIndent(of: "  x after.png", before: 4))
+    }
 }

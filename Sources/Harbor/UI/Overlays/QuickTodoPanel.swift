@@ -57,6 +57,9 @@ final class TodoDraft: ObservableObject, KeyOverlay {
         case Shortcut(48, []):
             field = Field.allCases[(Field.allCases.firstIndex(of: field)! + 1) % Field.allCases.count]
             return true
+        case Shortcut(48, .shift):
+            field = Field.allCases[(Field.allCases.firstIndex(of: field)! + Field.allCases.count - 1) % Field.allCases.count]
+            return true
         case Shortcut(123, []) where field == .project: stepProject(by: -1); return true
         case Shortcut(124, []) where field == .project: stepProject(by: 1); return true
         default: break
