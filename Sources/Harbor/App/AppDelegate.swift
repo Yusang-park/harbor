@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let store = WorkspaceStore()
     private lazy var engine = GhosttyEngine(store: store, fontSize: settings.fontSize)
     private let tabRow = TabRowState()
+    private lazy var zone = KeyboardZone(store: store, settings: settings)
     private lazy var grid = SlotGrid(engine: engine, store: store, row: tabRow)
     private lazy var handy = HandyBridge(store: store)
     private let settings = SettingsStore()
@@ -84,6 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         grid.focusTerminal()
         store.startPolling()
         handy.start()
+        shortcuts.screen = zone
         shortcuts.start(window: window)
         settings.onShortcutsChange = { [unowned self] in dictation.registerHotKey() }
         settings.onVoiceModelChange = { [unowned self] in dictation.applyKeepsLoaded() }
@@ -115,7 +117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func buildWindow() {
         let content = NSView()
-        let top = NSHostingView(rootView: TopBars(app: app, store: store, usage: usage, automations: automations, todos: todos, row: tabRow, actions: self))
+        let top = NSHostingView(rootView: TopBars(app: app, store: store, usage: usage, automations: automations, todos: todos, row: tabRow, zone: zone, settings: settings, actions: self))
         tabRow.view = top
         let screens = NSHostingView(rootView: ModeScreen(app: app, store: store, automations: automations, todos: todos,
                                                          automationModel: automationModel, longTermModel: longTermModel, todoModel: todoModel))
@@ -124,7 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         screens.isHidden = true
         screenHost = screens
         center = CenterView(main: [grid, screens], preview: preview)
-        let bottom = NSHostingView(rootView: WaitingBar(store: store))
+        let bottom = NSHostingView(rootView: WaitingBar(store: store, zone: zone))
         top.sizingOptions = []
         bottom.sizingOptions = []
         // The top rows sit in the title bar area.
@@ -169,11 +171,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .newTab: store.addTab()
         case .nextTab: nextTab()
         case .previousTab: previousTab()
-        case .focusLeft: store.moveFocus(.left)
-        case .focusRight: store.moveFocus(.right)
-        case .focusUp: store.moveFocus(.up)
-        case .focusDown: store.moveFocus(.down)
+        case .focusLeft: moveFocus(.left)
+        case .focusRight: moveFocus(.right)
+        case .focusUp: moveFocus(.up)
+        case .focusDown: moveFocus(.down)
         case .nextWaiting: store.openNextWaiting()
+        case .dismissWaiting: zone.waitingTarget.map(store.dismissWaiting)
         case .settings: openSettings()
         case .translate: return translateSelection()
         // Handled by a system-wide hot key.
@@ -182,6 +185,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .toggleLongTerm: toggleLongTerm()
         }
         return true
+    }
+
+    /// On the sessions screen the focus keys also reach the tab row and the waiting bar.
+    private func moveFocus(_ direction: TabLayout.Direction) {
+        if app.mode == .sessions { zone.move(direction) } else { store.moveFocus(direction) }
     }
 
     // MARK: Overlays
@@ -216,11 +224,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func setMode(_ mode: Mode) {
         if peek != nil { closePeek() }
+        zone.leave()
         app.mode = mode
         grid.isHidden = mode != .sessions
         screenHost.isHidden = mode == .sessions
         shortcuts.screen = switch mode {
-        case .sessions: nil
+        case .sessions: zone
         case .automations: automationModel
         case .longTerm: longTermModel
         case .todo: todoModel

@@ -56,6 +56,8 @@ final class PeekView: NSView, KeyOverlay {
         if !panel.frame.contains(convert(event.locationInWindow, from: nil)) { onClose() }
     }
 
+    var movesWithFocusKeys: Bool { false }
+
     func handle(_ event: NSEvent) -> Bool {
         let shortcut = Shortcut(event)
         if let index = Shortcut.digits.firstIndex(of: shortcut.keyCode), shortcut == Shortcut(shortcut.keyCode, .option) {
@@ -65,6 +67,9 @@ final class PeekView: NSView, KeyOverlay {
         switch shortcut {
         case settings.shortcuts[.nextWaiting]: store.openNextWaiting()
         case settings.shortcuts[.closeSession]: onEndSession()
+        case settings.shortcuts[.dismissWaiting]:
+            store.dismissWaiting(slot.sessionID)
+            onClose()
         case settings.shortcuts[.toggleLongTerm]: onToggleLongTerm()
         case Shortcut(36, .command): onGoToTab()
         case Shortcut(53, []) where !agentNeedsEscape: onClose()

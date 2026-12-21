@@ -5,6 +5,8 @@ struct WaitingItem: View {
     let item: WorkspaceStore.Waiting
     let number: Int
     let isFocused: Bool
+    /// The focus keys point at this item: Enter opens it, Delete dismisses it.
+    let hasCursor: Bool
     let now: Date
     let onOpen: () -> Void
 
@@ -30,6 +32,7 @@ struct WaitingItem: View {
             .frame(maxWidth: 460, maxHeight: .infinity)
             .background(Color.theme(kind.color).opacity(isFocused ? 0.2 : 0.08))
             .overlay(alignment: .leading) { Color.theme(kind.color).frame(width: 3) }
+            .overlay { if hasCursor { Rectangle().strokeBorder(Color.theme(\.accent), lineWidth: 2) } }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

@@ -3,7 +3,7 @@ import AppKit
 enum ShortcutAction: String, Codable, CaseIterable {
     case newSession, closeSession, split, newTab, nextTab, previousTab
     case focusLeft, focusRight, focusUp, focusDown
-    case nextWaiting, translate, dictate, settings, newTodo, toggleLongTerm
+    case nextWaiting, dismissWaiting, translate, dictate, settings, newTodo, toggleLongTerm
 
     var title: String {
         switch self {
@@ -18,6 +18,7 @@ enum ShortcutAction: String, Codable, CaseIterable {
         case .focusUp: Labels.focusUp
         case .focusDown: Labels.focusDown
         case .nextWaiting: Labels.nextWaiting
+        case .dismissWaiting: Labels.dismissWaiting
         case .translate: Labels.translateSelection
         case .dictate: Labels.dictate
         case .settings: Labels.settings
@@ -39,6 +40,7 @@ enum ShortcutAction: String, Codable, CaseIterable {
         case .focusUp: Shortcut(126, [.command, .shift])
         case .focusDown: Shortcut(125, [.command, .shift])
         case .nextWaiting: Shortcut(38, .command)
+        case .dismissWaiting: Shortcut(2, .command)
         case .translate: Shortcut(48, .shift)
         case .dictate: Shortcut(49, .option)
         case .settings: Shortcut(43, .command)

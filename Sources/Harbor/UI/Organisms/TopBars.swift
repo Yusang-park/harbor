@@ -8,6 +8,7 @@ protocol SessionActions: AnyObject {
     func rename(_ sessionID: String)
     func close(_ sessionID: String)
     func setMode(_ mode: Mode)
+    func openSettings()
 }
 
 struct TopBars: View {
@@ -18,6 +19,8 @@ struct TopBars: View {
     @ObservedObject var automations: AutomationStore
     @ObservedObject var todos: TodoStore
     @ObservedObject var row: TabRowState
+    @ObservedObject var zone: KeyboardZone
+    @ObservedObject var settings: SettingsStore
     unowned let actions: SessionActions
     /// The tab being dragged along the row, and how far.
     @State private var draggedTab: String?
@@ -35,6 +38,7 @@ struct TopBars: View {
                 }
                 Spacer()
                 HStack(spacing: 22) { ForEach(usage.meters) { UsageGauge(meter: $0) } }.padding(.trailing, 20)
+                SettingsButton(keys: settings.shortcuts[.settings]?.label) { actions.openSettings() }
             }
             .padding(.leading, 84)
             .frame(height: 40)
@@ -79,7 +83,8 @@ struct TopBars: View {
                 ForEach(Array(store.tabs.enumerated()), id: \.element.id) { index, tab in
                     TabItem(title: store.title(of: tab), status: store.status(of: tab), number: index + 1,
                             isSelected: tab.id == store.selectedTabID, isDropTarget: row.spot == .tab(tab.id),
-                            hasArrival: store.arrivedID.map(tab.layout.sessions.contains) == true) { click(tab) }
+                            hasArrival: store.arrivedID.map(tab.layout.sessions.contains) == true,
+                            hasCursor: zone.place == .tabs(index)) { click(tab) }
                         .contextMenu {
                             Button(Labels.renameTab) { actions.renameTab(tab) }
                             Button(Labels.closeTab) { actions.closeTab(tab) }

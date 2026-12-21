@@ -102,6 +102,7 @@ enum Labels {
     static var tabs: String { pick("탭", "Tabs") }
     static var tools: String { pick("도구", "Tools") }
     static var waitingSessions: String { pick("대기 중인 세션", "Waiting sessions") }
+    static var dismissWaiting: String { pick("대기 무시", "Dismiss waiting") }
     static var nextWaiting: String { pick("다음 세션", "Next session") }
     static var openByNumber: String { pick("번호로 열기", "Open by number") }
     static var focusLeft: String { pick("왼쪽 칸", "Slot on the left") }

@@ -3,6 +3,7 @@ import SwiftUI
 struct WaitingBar: View {
     static let height: CGFloat = 60
     @ObservedObject var store: WorkspaceStore
+    @ObservedObject var zone: KeyboardZone
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
@@ -17,7 +18,8 @@ struct WaitingBar: View {
                     .padding(.horizontal, 20)
                     .fixedSize()
                     ForEach(Array(store.allWaiting.enumerated()), id: \.element.id) { index, item in
-                        WaitingItem(item: item, number: index + 1, isFocused: item.id == store.focusedID, now: context.date) { store.openWaiting(item.id) }
+                        WaitingItem(item: item, number: index + 1, isFocused: item.id == store.focusedID,
+                                    hasCursor: zone.place == .waiting(index), now: context.date) { store.openWaiting(item.id) }
                             .contextMenu { Button(Labels.dismiss) { store.dismissWaiting(item.id) } }
                     }
                 }

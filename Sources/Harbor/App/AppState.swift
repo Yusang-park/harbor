@@ -13,7 +13,9 @@ enum Mode: Int, CaseIterable {
         }
     }
 
-    var keys: String { "⌃\(rawValue + 1)" }
+    /// ⌘F1 to ⌘F4.
+    var shortcut: Shortcut { Shortcut(Shortcut.functionKeys[rawValue], .command) }
+    var keys: String { shortcut.label }
 }
 
 @MainActor

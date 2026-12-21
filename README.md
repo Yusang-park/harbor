@@ -44,7 +44,7 @@ It is made for one person running a dozen agents at once. Sessions sort into pro
 
 ## Sessions
 
-The top row switches between four screens: Sessions `⌃1`, Automations `⌃2`, Long-term `⌃3` and Todos `⌃4`. Claude and Codex usage is shown on the right.
+The top row switches between four screens: Sessions `⌘F1`, Automations `⌘F2`, Long-term `⌘F3` and Todos `⌘F4`. Claude and Codex usage is shown on the right.
 
 - **Columns that share the width.** One session fills the tab, and each new one adds a column, up to five, all of equal width. `⇧⌘D` cuts a column in two, so a tab holds up to ten sessions. When a session closes, the rest widen to fill the space.
 - **A tab for each project.** When Claude Code or Codex starts in a session, the session moves to its project's tab, and a full tab gets a second one for the same project. The number of sessions per tab is set in Settings.
@@ -57,7 +57,9 @@ The top row switches between four screens: Sessions `⌃1`, Automations `⌃2`, 
 
 ![A finished session opened as a panel above the tab](docs/images/en/waiting.png)
 
-Sessions that have finished or need an answer wait in a bar at the bottom, marked by color: red needs an answer, green has finished and blue is an automation report. `⌘J` opens the next one and `⌥1`–`⌥9` open one by number. A waiting session opens in a panel above the current tab, where it can be answered, closed with `⌘W` or followed to its tab with `⌘Enter`.
+Sessions that have finished or need an answer wait in a bar at the bottom, marked by color: red needs an answer, green has finished and blue is an automation report. `⌘J` opens the next one and `⌥1`–`⌥9` open one by number. A waiting session opens in a panel above the current tab, where it can be answered, dismissed with `⌘D`, closed with `⌘W` or followed to its tab with `⌘Enter`.
+
+`⌘⇧` and an arrow move between sessions, as in Ghostty. Past the top session they reach the tab row, past the bottom one the waiting bar, where Enter opens the item under the cursor.
 
 ## New session window
 
@@ -116,8 +118,9 @@ Harbor keeps its own todo list on the Mac. Each project has a column, and the Sc
 | New tab / next tab / previous tab | `⌘T` / `⇧⌘]` / `⇧⌘[` |
 | Open a tab by number | `⌘1`–`⌘9` |
 | Next waiting session | `⌘J` |
+| Dismiss a waiting session | `⌘D` |
 | Open a waiting session by number | `⌥1`–`⌥9` |
-| Screens | `⌃1` Sessions · `⌃2` Automations · `⌃3` Long-term · `⌃4` Todos |
+| Screens | `⌘F1` Sessions · `⌘F2` Automations · `⌘F3` Long-term · `⌘F4` Todos |
 | Add todo | `⌘N` |
 | Translate selection | `⇧Tab` |
 | Dictation | `⌥Space` |

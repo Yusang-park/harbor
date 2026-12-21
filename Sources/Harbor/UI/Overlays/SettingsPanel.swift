@@ -93,6 +93,7 @@ struct SettingsPanel: View {
                         }
                         SettingSection(title: Labels.waitingSessions) {
                             shortcutRow(.nextWaiting)
+                            shortcutRow(.dismissWaiting)
                             SettingRow(title: Labels.openByNumber) { fixedKeys("⌥1 – ⌥9") }
                         }
                         section(Labels.tools, [.translate, .newTodo, .settings])
