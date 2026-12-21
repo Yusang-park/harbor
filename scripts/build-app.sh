@@ -14,5 +14,6 @@ cp -R vendor/ghostty/zig-out/share/ghostty "$app/Contents/Resources/ghostty"
 cp -R vendor/ghostty/zig-out/share/terminfo "$app/Contents/Resources/terminfo"
 mkdir -p "$app/Contents/Resources/fonts"
 cp vendor/ghostty/src/font/res/JetBrainsMonoNerdFont-{Regular,Bold}.ttf "$app/Contents/Resources/fonts/"
-codesign --force --sign - "$app"
+# A real identity, not an ad-hoc one: macOS remembers what Harbor was allowed only while the signature stays the same.
+codesign --force --sign "Apple Distribution: Fromband LLC (64NXRW6CQ9)" "$app"
 echo "Built $PWD/$app"
