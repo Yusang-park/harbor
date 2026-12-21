@@ -440,7 +440,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.messageText = Labels.deleteQuestion
         alert.informativeText = "\(automation.name)\n\(Labels.deleteDetail)"
         alert.addButton(withTitle: Labels.delete)
-        alert.addButton(withTitle: Labels.cancel)
+        alert.addButton(withTitle: Labels.cancel).keyEquivalent = "\u{1b}"
         alert.beginSheetModal(for: window) { [unowned self] response in
             if response == .alertFirstButtonReturn { automations.delete(automation.id) }
             restoreFocus()
@@ -610,7 +610,7 @@ extension AppDelegate: SessionActions {
         alert.messageText = Labels.closeTabQuestion
         alert.informativeText = "\(store.title(of: tab))\n\(Labels.closeTabDetail(count))"
         alert.addButton(withTitle: Labels.close)
-        alert.addButton(withTitle: Labels.cancel)
+        alert.addButton(withTitle: Labels.cancel).keyEquivalent = "\u{1b}"
         alert.beginSheetModal(for: window) { [store, grid] response in
             if response == .alertFirstButtonReturn { store.closeTab(tab.id) }
             grid.focusTerminal()
@@ -622,7 +622,7 @@ extension AppDelegate: SessionActions {
         alert.messageText = Labels.closeQuestion
         alert.informativeText = "\(store.title(of: sessionID))\n\(Labels.closeDetail)"
         alert.addButton(withTitle: Labels.close)
-        alert.addButton(withTitle: Labels.cancel)
+        alert.addButton(withTitle: Labels.cancel).keyEquivalent = "\u{1b}"
         alert.beginSheetModal(for: window) { [store, grid] response in
             if response == .alertFirstButtonReturn { store.close(sessionID) }
             grid.focusTerminal()
