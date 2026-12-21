@@ -42,7 +42,8 @@ enum ShortcutAction: String, Codable, CaseIterable {
         case .nextWaiting: Shortcut(38, .command)
         case .dismissWaiting: Shortcut(2, .command)
         case .translate: Shortcut(48, .shift)
-        case .dictate: Shortcut(49, .option)
+        // The backquote alone. ⌥Space belongs to the ChatGPT app.
+        case .dictate: Shortcut(50, [])
         case .settings: Shortcut(43, .command)
         case .newTodo: Shortcut(45, .command)
         case .toggleLongTerm: Shortcut(37, .command)

@@ -9,7 +9,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let tabRow = TabRowState()
     private lazy var zone = KeyboardZone(store: store, settings: settings)
     private lazy var grid = SlotGrid(engine: engine, store: store, row: tabRow)
-    private lazy var handy = HandyBridge(store: store)
     private let settings = SettingsStore()
     private lazy var assistants = AssistantPool(settings: settings)
     private lazy var dictation = Dictation(store: store, settings: settings)
@@ -85,7 +84,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         grid.reload()
         grid.focusTerminal()
         store.startPolling()
-        handy.start()
         shortcuts.screen = zone
         // Out on the tab row or the waiting bar, the terminal lets go of the cursor; back, it takes it again.
         grid.onTerminalFocus = { [unowned self] in zone.leave() }

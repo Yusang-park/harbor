@@ -99,7 +99,7 @@ Harbor keeps its own todo list on the Mac. Each project has a column, and the Sc
 
 ## Dictation and translation
 
-- **Dictation, `⌥Space` in any app.** The session that has the cursor when speaking starts turns green and receives the text, even if the cursor moves on. [Qwen3-ASR 1.7B](https://huggingface.co/mlx-community/Qwen3-ASR-1.7B-8bit) runs on the Mac through MLX, so no audio leaves it. The model (about 2.5 GB) loads when speaking starts and is unloaded after 20 minutes without use, unless Settings keep it loaded. While a Harbor window is open, the text goes into its text field.
+- **Dictation, `` ` `` in any app.** The session that has the cursor when speaking starts turns green and receives the text, even if the cursor moves on. [Qwen3-ASR 1.7B](https://huggingface.co/mlx-community/Qwen3-ASR-1.7B-8bit) runs on the Mac through MLX, so no audio leaves it. The model (about 2.5 GB) loads when speaking starts and is unloaded after 20 minutes without use, unless Settings keep it loaded. While a Harbor window is open, the text goes into its text field.
 - **Translate or rewrite, `⇧Tab`.** Selected text goes to Claude Code (Sonnet by default) to be translated or rewritten. macOS's built-in translation is never used.
 
 ## Settings and shortcuts
@@ -123,7 +123,7 @@ Harbor keeps its own todo list on the Mac. Each project has a column, and the Sc
 | Screens | `⌘F1` Sessions · `⌘F2` Automations · `⌘F3` Long-term · `⌘F4` Todos |
 | Add todo | `⌘N` |
 | Translate selection | `⇧Tab` |
-| Dictation | `⌥Space` |
+| Dictation | `` ` `` |
 | Settings | `⌘,` |
 
 ## Build
@@ -150,7 +150,6 @@ Copy `dist/Harbor.app` to `~/Applications`. macOS asks for microphone access the
 - Worktrees count as their main repository when sessions sort into tabs. Sessions moved by hand and renamed tabs are left where they are.
 - Usage is read every 15 minutes from Claude Code's `/usage` and from Codex's app server.
 - Todos: open Linear issues were moved over once, on 2026-12-20, and keep their issue keys. Harbor does not sync with Linear.
-- Handy, until built-in dictation replaces it: Harbor watches Handy's log for the start of a recording and sends the text to the session that had the cursor at that moment. Handy's log level must be set to debug.
 
 ## Where to change things
 

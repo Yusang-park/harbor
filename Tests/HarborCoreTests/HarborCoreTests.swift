@@ -16,23 +16,6 @@ final class HarborCoreTests: XCTestCase {
         XCTAssertEqual(AgentTitle.clean("zsh"), "zsh")
     }
 
-    func testVoiceTargetIsTheChatVisibleWhenRecordingStarted() {
-        var tracker = VoiceTargetTracker<String>()
-        tracker.handle(.keyPressed) { "A" }
-        tracker.handle(.recordingStarted) { "B" }
-        tracker.handle(.keyPressed) { "B" }
-        XCTAssertEqual(tracker.target, "A")
-        tracker.handle(.cancelled) { "B" }
-        XCTAssertNil(tracker.target)
-    }
-
-    func testParsesHandyLogLines() {
-        let prefix = "[2026-12-20][09:09:27][handy][DEBUG] "
-        XCTAssertEqual(HandyLogEvent.parse(prefix + "handy-keys event: binding=transcribe, hotkey=`, state=Pressed"), .keyPressed)
-        XCTAssertNil(HandyLogEvent.parse(prefix + "handy-keys event: binding=transcribe, hotkey=`, state=Released"))
-        XCTAssertEqual(HandyLogEvent.parse(prefix + "Recording requested for binding transcribe"), .recordingStarted)
-    }
-
     func testShellQuote() {
         XCTAssertEqual(shellQuote("/a b/it's"), "'/a b/it'\\''s'")
     }

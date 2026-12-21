@@ -26,10 +26,11 @@ struct Shortcut: Hashable, Codable {
 
     private var flags: NSEvent.ModifierFlags { NSEvent.ModifierFlags(rawValue: modifiers) }
 
-    /// Plain and shifted letters belong to the terminal. Shift+Tab is the one exception.
+    /// Plain and shifted letters belong to the terminal. Shift+Tab and the backquote alone, the dictation key,
+    /// are the exceptions.
     var canBeAssigned: Bool {
         guard Self.names[keyCode] != nil, !isNumberRow else { return false }
-        return !flags.isDisjoint(with: [.command, .option, .control]) || (keyCode == 48 && flags == .shift)
+        return !flags.isDisjoint(with: [.command, .option, .control]) || (keyCode == 48 && flags == .shift) || (keyCode == 50 && flags.isEmpty)
     }
 
     /// Command or Option with 1 to 9 opens tabs and waiting sessions.

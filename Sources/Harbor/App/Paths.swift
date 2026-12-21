@@ -24,5 +24,4 @@ enum Paths {
     static let orcaProfiles = URL.applicationSupportDirectory.appending(path: "orca/claude-profiles")
     static let codex = URL.homeDirectory.appending(path: ".local/bin/codex")
     static let tmux = "/opt/homebrew/bin/tmux"
-    static let handyLog = URL.libraryDirectory.appending(path: "Logs/com.pais.handy/handy.log")
 }
