@@ -462,6 +462,9 @@ final class SurfaceView: NSView {
     override func otherMouseDown(with event: NSEvent) { button(event, GHOSTTY_MOUSE_PRESS, GHOSTTY_MOUSE_MIDDLE) }
     override func otherMouseUp(with event: NSEvent) { button(event, GHOSTTY_MOUSE_RELEASE, GHOSTTY_MOUSE_MIDDLE) }
     override func mouseMoved(with event: NSEvent) {
+        // The file preview may lie over this terminal; the pointer over it is not the terminal's.
+        let point = window?.contentView.map { $0.convert(event.locationInWindow, from: nil) }
+        guard let point, window?.contentView?.hitTest(point)?.isDescendant(of: self) == true else { return showLink([]) }
         position(event)
         showLinkUnderMouse()
     }

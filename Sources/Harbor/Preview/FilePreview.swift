@@ -17,6 +17,9 @@ final class FilePreview: NSView {
         header.sizingOptions = []
         addSubview(header)
         addSubview(preview)
+        // Opaque, since it lies over the sessions.
+        wantsLayer = true
+        layer!.backgroundColor = Theme.current.background.cgColor
         preview.shouldCloseWithWindow = false
     }
 
@@ -160,7 +163,8 @@ final class CenterView: NSView {
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         sidebar.frame = NSRect(x: 0, y: 0, width: sidebarWidth, height: bounds.height)
-        main.frame = NSRect(x: sidebarWidth, y: 0, width: bounds.width - sidebarWidth - previewWidth, height: bounds.height)
+        // The file lies over the right of the sessions: narrowing them would make the agents redraw and lose their scroll.
+        main.frame = NSRect(x: sidebarWidth, y: 0, width: bounds.width - sidebarWidth, height: bounds.height)
         if preview.superview === self { preview.frame = NSRect(x: bounds.width - previewWidth, y: 0, width: previewWidth, height: bounds.height) }
         edge.frame = NSRect(x: sidebarWidth - SidebarEdge.width / 2, y: 0, width: SidebarEdge.width, height: bounds.height)
         window?.invalidateCursorRects(for: edge)

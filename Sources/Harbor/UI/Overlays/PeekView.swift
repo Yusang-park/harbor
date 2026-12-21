@@ -66,8 +66,9 @@ final class PeekView: NSView, KeyOverlay {
         let inner = panel.bounds.insetBy(dx: 1, dy: 1)
         footer.frame = NSRect(x: inner.minX, y: inner.minY, width: inner.width, height: Self.footerHeight)
         let sideWidth = side == nil ? 0 : (inner.width * Self.sideShare).rounded()
-        slot.frame = NSRect(x: inner.minX, y: footer.frame.maxY, width: inner.width - sideWidth, height: inner.height - Self.footerHeight)
-        side?.frame = NSRect(x: slot.frame.maxX, y: footer.frame.maxY, width: sideWidth, height: inner.height - Self.footerHeight)
+        // The file lies over the session, which keeps its width and so its scroll.
+        slot.frame = NSRect(x: inner.minX, y: footer.frame.maxY, width: inner.width, height: inner.height - Self.footerHeight)
+        side?.frame = NSRect(x: inner.maxX - sideWidth, y: footer.frame.maxY, width: sideWidth, height: inner.height - Self.footerHeight)
     }
 
     /// A click beside the panel closes it.
