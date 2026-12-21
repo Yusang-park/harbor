@@ -29,7 +29,6 @@ final class SidebarKeys: KeyOverlay {
 
     func handle(_ event: NSEvent) -> Bool {
         guard let tab = app.sidebar else { return false }
-        NSLog("Harbor sidebar key \(event.keyCode) on \(tab)")
         let all = SidebarTab.allCases
         switch Shortcut(event) {
         case Shortcut(53, []): onLeave()

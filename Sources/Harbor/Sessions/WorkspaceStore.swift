@@ -53,6 +53,11 @@ final class WorkspaceStore: ObservableObject {
     private let queue = DispatchQueue(label: "harbor.poll")
     private let finder = ConversationFinder()
     private var timer: Timer?
+    /// A session joins the waiting bar only after it has waited this long, so a screen read wrong for a moment
+    /// does not flash it in and out.
+    static let waitingDelay: TimeInterval = 3
+    /// When each session began waiting without a break.
+    private var waitingStarted: [String: Date] = [:]
     private var ticks = 0
     private var readSessions: Set<String> = []
     private var agents: Set<String> = []
@@ -425,7 +430,14 @@ final class WorkspaceStore: ObservableObject {
             // Saved at most once a minute.
             if status == .working, Date().timeIntervalSince(sessions[id]?.lastActive ?? .distantPast) > 60 { nextSessions[id]!.lastActive = Date() }
             let position = nextWaiting.firstIndex { $0.id == id }
-            guard status.isWaiting else { position.map { _ = nextWaiting.remove(at: $0) }; continue }
+            guard status.isWaiting else {
+                waitingStarted[id] = nil
+                position.map { _ = nextWaiting.remove(at: $0) }
+                continue
+            }
+            let waitingSince = waitingStarted[id] ?? Date()
+            waitingStarted[id] = waitingSince
+            if position == nil, Date().timeIntervalSince(waitingSince) < Self.waitingDelay { continue }
             let since = position.map { nextWaiting[$0].since } ?? Date()
             let entry = Waiting(id: id, title: sessions[id]?.customName ?? nextTitles[id]!, note: item.reading.note, status: status, since: since)
             if let position { nextWaiting[position] = entry } else { nextWaiting.append(entry) }

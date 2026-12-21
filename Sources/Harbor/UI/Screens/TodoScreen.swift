@@ -1,30 +1,34 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// The todo queue of the sidebar: one list in the order to work through, with its keys.
 @MainActor
 final class TodoBoardModel: ObservableObject, KeyOverlay {
     @Published var selectedID: String?
+    /// Work in progress leads, then the nearest day; undated items keep the order they were added in.
+    /// Sorted once per change of the list, not each time a row is drawn.
+    @Published private(set) var queue: [TodoItem] = []
     let todos: TodoStore
     var onStart: (TodoItem) -> Void = { _ in }
     var onEdit: (TodoItem) -> Void = { _ in }
+    private var observer: AnyCancellable?
 
-    init(todos: TodoStore) { self.todos = todos }
-
-    /// Work in progress leads, then the nearest day; undated items keep the order they were added in.
-    var queue: [TodoItem] {
-        todos.items.enumerated().sorted { a, b in
-            if a.element.state != b.element.state { return a.element.state == .doing }
-            let left = a.element.dueDate ?? .distantFuture, right = b.element.dueDate ?? .distantFuture
-            return left != right ? left < right : a.offset < b.offset
-        }
-        .map(\.element)
+    init(todos: TodoStore) {
+        self.todos = todos
+        observer = todos.$items.sink { [weak self] in self?.queue = Self.order($0) }
     }
 
-    var selected: TodoItem? {
-        let queue = queue
-        return selectedID.flatMap { id in queue.first { $0.id == id } } ?? queue.first
+    private static func order(_ items: [TodoItem]) -> [TodoItem] {
+        items.enumerated().map { (offset: $0.offset, item: $0.element, day: $0.element.dueDate ?? .distantFuture) }
+            .sorted { a, b in
+                if a.item.state != b.item.state { return a.item.state == .doing }
+                return a.day != b.day ? a.day < b.day : a.offset < b.offset
+            }
+            .map(\.item)
     }
+
+    var selected: TodoItem? { selectedID.flatMap { id in queue.first { $0.id == id } } ?? queue.first }
 
     /// A click picks the item and opens it to change.
     func open(_ item: TodoItem) {
@@ -57,13 +61,13 @@ struct TodoQueue: View {
     let hasCursor: Bool
 
     var body: some View {
-        let queue = model.queue
+        let queue = model.queue, selectedID = model.selected?.id
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if queue.isEmpty { Text(Labels.noTodos).foregroundStyle(Color.theme(\.muted)).padding(16) }
                     ForEach(Array(queue.enumerated()), id: \.element.id) { index, item in
-                        row(item, number: index + 1).id(item.id)
+                        row(item, number: index + 1, isSelected: item.id == selectedID).id(item.id)
                     }
                 }
             }
@@ -71,8 +75,7 @@ struct TodoQueue: View {
         }
     }
 
-    private func row(_ item: TodoItem, number: Int) -> some View {
-        let isSelected = model.selected?.id == item.id
+    private func row(_ item: TodoItem, number: Int, isSelected: Bool) -> some View {
         let isFirst = number == 1
         return HStack(alignment: .top, spacing: 10) {
             Text("\(number)").foregroundStyle(Color.theme(\.dim)).frame(width: 18, alignment: .trailing)
