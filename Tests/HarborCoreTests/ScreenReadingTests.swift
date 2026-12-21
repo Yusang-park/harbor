@@ -79,4 +79,13 @@ final class ScreenReadingTests: XCTestCase {
         XCTAssertEqual(SessionStatus.next(from: .ask, reading: working, isFocused: false), .working)
         XCTAssertEqual(SessionStatus.next(from: .idle, reading: question, isFocused: false), .idle)
     }
+
+    /// While the next message is typed, the hint under the box no longer says "esc to interrupt".
+    func testSpinnerMeansWorkingWhileTheNextMessageIsTyped() {
+        let screen = "  처음부터 포함할까요?\n\n✻ Churned for 1m 7s · done 6:37 AM\n\n❯ 포함해서 구현해\n\n⏺ 구현하겠습니다.\n\n"
+            + "✶ Noodling… (1m 35s · ↓ 8.2k tokens · thinking)\n  ⎿  Tip: shift+enter to add a line\n\n\(rule)\n❯ 그리고, 하나더.\n\(rule)\n\n  ⏵⏵ auto mode on (shift+tab to cycle)\n"
+        let reading = ScreenReading.read(screen, title: "✳ 링크")
+        XCTAssertTrue(reading.isWorking)
+        XCTAssertFalse(reading.endsWithQuestion)
+    }
 }
