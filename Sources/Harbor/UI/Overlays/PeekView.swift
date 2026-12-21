@@ -14,6 +14,15 @@ final class PeekView: NSView, KeyOverlay {
     private let onEndSession: () -> Void
     var onToggleLongTerm: () -> Void = {}
     private let panel = NSView()
+    private static let sideShare: CGFloat = 0.45
+    /// A file opened from this session, shown in the panel beside it rather than behind the panel.
+    var side: NSView? {
+        didSet {
+            if let oldValue, oldValue !== side, oldValue.superview === panel { oldValue.removeFromSuperview() }
+            if let side { panel.addSubview(side) }
+            needsLayout = true
+        }
+    }
     private let footer: NSHostingView<PeekFooter>
 
     init(slot: SlotView, store: WorkspaceStore, settings: SettingsStore, onClose: @escaping () -> Void, onGoToTab: @escaping () -> Void,
@@ -54,7 +63,9 @@ final class PeekView: NSView, KeyOverlay {
         panel.frame = NSRect(x: (bounds.width - size.width) / 2, y: 40, width: size.width, height: size.height).integral
         let inner = panel.bounds.insetBy(dx: 1, dy: 1)
         footer.frame = NSRect(x: inner.minX, y: inner.minY, width: inner.width, height: Self.footerHeight)
-        slot.frame = NSRect(x: inner.minX, y: footer.frame.maxY, width: inner.width, height: inner.height - Self.footerHeight)
+        let sideWidth = side == nil ? 0 : (inner.width * Self.sideShare).rounded()
+        slot.frame = NSRect(x: inner.minX, y: footer.frame.maxY, width: inner.width - sideWidth, height: inner.height - Self.footerHeight)
+        side?.frame = NSRect(x: slot.frame.maxX, y: footer.frame.maxY, width: sideWidth, height: inner.height - Self.footerHeight)
     }
 
     /// A click beside the panel closes it.

@@ -12,15 +12,21 @@ final class Attachments: ObservableObject {
             let images = urls.filter { NSImage(contentsOf: $0) != nil }
             if !images.isEmpty { files += images; return true }
         }
-        guard board.string(forType: .string) == nil, let image = NSImage(pasteboard: board),
-              let tiff = image.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return false }
+        guard board.string(forType: .string) == nil, let url = Self.saveClipboardImage() else { return false }
+        files.append(url)
+        return true
+    }
+
+    /// Writes the image on the clipboard to a PNG file of its own.
+    static func saveClipboardImage() -> URL? {
+        guard let image = NSImage(pasteboard: NSPasteboard.general), let tiff = image.tiffRepresentation,
+              let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return nil }
         do {
             try FileManager.default.createDirectory(at: Paths.attachments, withIntermediateDirectories: true)
-            let url = Paths.attachments.appending(path: "\(Self.stamp()).png")
+            let url = Paths.attachments.appending(path: "\(stamp()).png")
             try png.write(to: url)
-            files.append(url)
-            return true
-        } catch { return false }
+            return url
+        } catch { return nil }
     }
 
     func add(_ url: URL) { if !files.contains(url) { files.append(url) } }

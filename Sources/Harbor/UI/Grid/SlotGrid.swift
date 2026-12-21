@@ -63,7 +63,7 @@ final class SlotGrid: NSView {
     func reload() {
         let visible = store.selectedTab.layout.sessions
         for id in visible { attach(id) }
-        for slot in attached {
+        for slot in attached where !lent.contains(slot.sessionID) {
             let isVisible = visible.contains(slot.sessionID)
             slot.isHidden = !isVisible
             slot.terminal.setVisible(isVisible)
@@ -100,8 +100,12 @@ final class SlotGrid: NSView {
     }
 
     /// Hands a session's view to another place on screen until `takeBack`.
+    /// Sessions shown elsewhere, such as the panel of a waiting session. The grid leaves them where they are.
+    private var lent: Set<String> = []
+
     func lend(_ id: String) -> SlotView {
         attach(id)
+        lent.insert(id)
         let slot = attached.first { $0.sessionID == id }!
         slot.removeFromSuperview()
         slot.terminal.setVisible(true)
@@ -110,6 +114,7 @@ final class SlotGrid: NSView {
 
     func takeBack(_ slot: SlotView) {
         // The session may have ended in the meantime.
+        lent.remove(slot.sessionID)
         guard attached.contains(where: { $0 === slot }) else { return }
         addSubview(slot)
     }
@@ -132,7 +137,7 @@ final class SlotGrid: NSView {
         // over a quarter second, which reads as the whole window flickering when a session closes.
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        for (id, frame) in sessionFrames() { attached.first { $0.sessionID == id }?.frame = frame }
+        for (id, frame) in sessionFrames() where !lent.contains(id) { attached.first { $0.sessionID == id }?.frame = frame }
         empties.first?.frame = bounds
         CATransaction.commit()
     }

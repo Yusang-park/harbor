@@ -26,6 +26,12 @@ final class FilePreview: NSView {
 
     func show(_ url: URL?) { preview.previewItem = url as NSURL? }
 
+    /// A click on the file gives it the keys, so Esc or ⌘W closes the file alone.
+    var hasKeys: Bool { (window?.firstResponder as? NSView)?.isDescendant(of: self) == true }
+
+    override var acceptsFirstResponder: Bool { true }
+    override func mouseDown(with event: NSEvent) { window?.makeFirstResponder(self) }
+
     override func layout() {
         super.layout()
         header.frame = NSRect(x: 0, y: 0, width: bounds.width, height: Self.headerHeight)
@@ -97,16 +103,24 @@ final class CenterView: NSView {
 
     override var isFlipped: Bool { true }
 
+    /// The file comes back beside the sessions after it was shown in a waiting session's panel.
+    func reclaimPreview() {
+        guard preview.superview !== self else { return }
+        preview.removeFromSuperview()
+        addSubview(preview, positioned: .below, relativeTo: edge)
+        needsLayout = true
+    }
+
     override func layout() {
         super.layout()
-        let previewWidth = showsPreview ? (bounds.width * Self.previewShare).rounded() : 0
+        let previewWidth = showsPreview && preview.superview === self ? (bounds.width * Self.previewShare).rounded() : 0
         // Everything jumps to its place; Core Animation would stretch each terminal's picture over a quarter second.
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         sidebar.frame = NSRect(x: 0, y: 0, width: sidebarWidth, height: bounds.height)
         main.frame = NSRect(x: sidebarWidth, y: 0, width: bounds.width - sidebarWidth - previewWidth, height: bounds.height)
-        preview.frame = NSRect(x: bounds.width - previewWidth, y: 0, width: previewWidth, height: bounds.height)
+        if preview.superview === self { preview.frame = NSRect(x: bounds.width - previewWidth, y: 0, width: previewWidth, height: bounds.height) }
         edge.frame = NSRect(x: sidebarWidth - SidebarEdge.width / 2, y: 0, width: SidebarEdge.width, height: bounds.height)
         window?.invalidateCursorRects(for: edge)
     }

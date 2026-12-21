@@ -82,9 +82,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         grid.onWordClick = { [unowned self] in showFile(named: $1, from: $0) }
         grid.onEmptyClick = { [unowned self] in openNewSession() }
         grid.actions = self
+        // Opened from a waiting session's panel, the file shows inside that panel, in front.
         previewObserver = app.$preview.sink { [unowned self] url in
+            let hadKeys = preview.hasKeys
             preview.show(url)
-            center.showsPreview = url != nil
+            if let peek { peek.view.side = url == nil ? nil : preview } else { center.showsPreview = url != nil }
+            if url == nil, hadKeys {
+                if let peek { window.makeFirstResponder(peek.view.slot.terminal) } else { restoreFocus() }
+            }
+        }
+        // A clicked file closes on Esc or ⌘W by itself, without asking.
+        shortcuts.first = { [unowned self] event in
+            guard app.preview != nil, preview.hasKeys else { return false }
+            let shortcut = Shortcut(event)
+            guard shortcut == Shortcut(53, []) || shortcut == settings.shortcuts[.closeSession] else { return false }
+            app.preview = nil
+            return true
         }
         shortcuts.onSidebar = { [unowned self] in pressSidebarKey($0) }
         sidebarKeys.onSelect = { [unowned self] in openSidebar($0) }
@@ -505,6 +518,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func endPeek() {
         guard let peek else { return }
         self.peek = nil
+        if peek.view.side != nil {
+            peek.view.side = nil
+            center.reclaimPreview()
+            // A file from the peeked session goes with it; one from the sessions stays beside them.
+            if previewSessionID == peek.view.slot.sessionID { app.preview = nil } else { center.showsPreview = app.preview != nil }
+        }
         shortcuts.overlay = nil
         grid.takeBack(peek.view.slot)
         peek.view.removeFromSuperview()

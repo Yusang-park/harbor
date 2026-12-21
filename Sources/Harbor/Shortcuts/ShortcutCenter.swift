@@ -17,6 +17,8 @@ extension KeyOverlay {
 @MainActor
 final class ShortcutCenter {
     weak var overlay: KeyOverlay?
+    /// Asked before anything else, for the file preview when it has been clicked.
+    var first: (NSEvent) -> Bool = { _ in false }
     /// The keys of what has the cursor: the sessions' tab row and waiting bar, or the sidebar.
     weak var screen: KeyOverlay?
     var onSidebar: (SidebarTab) -> Void = { _ in }
@@ -36,6 +38,7 @@ final class ShortcutCenter {
     func start(window: NSWindow) {
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self, weak window] event in
             guard let self, event.window === window, window?.attachedSheet == nil else { return event }
+            if self.first(event) { return nil }
             if let overlay = self.overlay, overlay.movesWithFocusKeys, let tab = self.tabKey(for: event) {
                 return overlay.handle(tab) ? nil : tab
             }

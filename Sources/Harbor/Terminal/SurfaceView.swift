@@ -204,6 +204,8 @@ final class SurfaceView: NSView {
             key.text = text
             return ghostty_surface_key_is_binding(surface, key, &flags)
         }
+        // ⌃V, the agents' own key for an image, takes the same way as ⌘V.
+        if event.keyCode == 9, event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .control, pasteImage() { return true }
         if isBinding {
             let isPaste = event.keyCode == 9 && event.modifierFlags.contains(.command)
             if !(isPaste && pasteImage()) { keyDown(with: event) }
@@ -272,9 +274,12 @@ final class SurfaceView: NSView {
     @objc func paste(_ sender: Any?) { if !pasteImage() { perform(binding: "paste_from_clipboard") } }
 
     /// Claude Code reads images from the clipboard itself when it receives Control+V.
+    /// An image on the clipboard goes in as the path of a file Harbor saves it to. Claude Code and Codex take a pasted
+    /// image path as an attachment at once; asking them to read the clipboard themselves often failed on the first try.
     private func pasteImage() -> Bool {
-        guard Clipboard.holdsOnlyImage else { return false }
-        Tmux.run(["send-keys", "-t", "=" + sessionID + ":", "C-v"])
+        guard let surface, Clipboard.holdsOnlyImage, let url = Attachments.saveClipboardImage() else { return false }
+        let text = url.path.replacingOccurrences(of: " ", with: "\\ ")
+        text.withCString { ghostty_surface_paste_text(surface, $0, UInt(text.utf8.count)) }
         return true
     }
 
