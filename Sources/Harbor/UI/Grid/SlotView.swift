@@ -9,6 +9,8 @@ final class SlotView: NSView {
     private let header: SlotHeaderHost
     private let handle = GrabHandle()
     private let outline = CALayer()
+    /// Underlines the file name under the pointer.
+    private let linkLine = NSView()
 
     init(store: WorkspaceStore, sessionID: String, terminal: SurfaceView, actions: SessionActions?,
          onDrag: @escaping (NSEvent, NSImage) -> Void) {
@@ -32,6 +34,10 @@ final class SlotView: NSView {
         addSubview(header)
         addSubview(terminal)
         addSubview(handle)
+        linkLine.wantsLayer = true
+        linkLine.layer!.backgroundColor = Theme.current.text.cgColor
+        linkLine.isHidden = true
+        addSubview(linkLine)
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
         outline.zPosition = 1
         layer!.addSublayer(outline)
@@ -46,11 +52,14 @@ final class SlotView: NSView {
     /// The slot with the cursor has a blue border.
     var isFocused = false { didSet { paintOutline() } }
 
+    /// The sorting just moved the session here: a thick border and a wash for a moment.
+    var hasArrived = false { didSet { paintOutline() } }
+
     private func paintOutline() {
         let color = isListening ? Theme.current.green : Theme.current.blue
         outline.borderColor = color.cgColor
-        outline.borderWidth = isListening ? 2 : isFocused ? 1 : 0
-        outline.backgroundColor = isListening ? Theme.current.green.withAlphaComponent(0.1).cgColor : nil
+        outline.borderWidth = isListening || hasArrived ? 2 : isFocused ? 1 : 0
+        outline.backgroundColor = isListening || hasArrived ? color.withAlphaComponent(0.1).cgColor : nil
     }
 
     override func layout() {
@@ -74,6 +83,14 @@ final class SlotView: NSView {
     }
 
     override func mouseExited(with event: NSEvent) { handle.isHidden = true }
+
+    /// `span` is in the terminal's coordinates.
+    func showLink(_ span: NSRect?) {
+        guard let span else { return linkLine.isHidden = true }
+        let frame = convert(span, from: terminal)
+        linkLine.frame = NSRect(x: frame.minX, y: frame.maxY - 1, width: frame.width, height: 1)
+        linkLine.isHidden = false
+    }
 
     private func focusTerminal() { window?.makeFirstResponder(terminal) }
 }

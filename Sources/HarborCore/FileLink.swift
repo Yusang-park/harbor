@@ -18,6 +18,14 @@ public enum FileLink {
         return [(folder as NSString).appendingPathComponent(relative)]
     }
 
+    /// The file a word names, if it exists. A folder is no file.
+    public static func existing(_ word: String, folder: String) -> String? {
+        candidates(word, folder: folder).first {
+            var isFolder: ObjCBool = false
+            return FileManager.default.fileExists(atPath: $0, isDirectory: &isFolder) && !isFolder.boolValue
+        }
+    }
+
     static func looksLikePath(_ text: String) -> Bool {
         guard !text.isEmpty, !text.contains("://") else { return false }
         return text.contains("/") || text.range(of: #"^[\w.-]+\.[A-Za-z0-9]{1,8}$"#, options: .regularExpression) != nil

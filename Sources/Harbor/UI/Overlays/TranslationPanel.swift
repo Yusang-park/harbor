@@ -49,6 +49,6 @@ struct TranslationPanel: View {
         }
         .font(.mono(14))
         .foregroundStyle(Color.theme(\.text))
-        .onAppear { isFocused = true }
+        .onShown { isFocused = true }
     }
 }

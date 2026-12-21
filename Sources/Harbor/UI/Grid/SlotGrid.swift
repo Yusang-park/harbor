@@ -21,6 +21,7 @@ final class SlotGrid: NSView {
     private var empties: [NSHostingView<EmptySlot>] = []
     private var voiceObserver: AnyCancellable?
     private var focusObserver: AnyCancellable?
+    private var arrivalObserver: AnyCancellable?
     /// Shows where a dragged session will land.
     private let dropMarker = NSView()
     var onWordClick: (String, String) -> Void = { _, _ in }
@@ -42,6 +43,9 @@ final class SlotGrid: NSView {
         }
         focusObserver = store.$focusedID.sink { [weak self] focused in
             self?.attached.forEach { $0.isFocused = $0.sessionID == focused }
+        }
+        arrivalObserver = store.$arrivedID.sink { [weak self] arrived in
+            self?.attached.forEach { $0.hasArrived = $0.sessionID == arrived }
         }
     }
 
@@ -110,8 +114,13 @@ final class SlotGrid: NSView {
 
     private func arrange() {
         guard !bounds.isEmpty, window != nil else { return }
+        // Terminals jump to their new size. Left to Core Animation, each one's picture would be stretched
+        // over a quarter second, which reads as the whole window flickering when a session closes.
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
         for (id, frame) in sessionFrames() { attached.first { $0.sessionID == id }?.frame = frame }
         empties.first?.frame = bounds
+        CATransaction.commit()
     }
 
     /// Columns share the width equally and a cut column's two sessions share its height.
@@ -193,6 +202,8 @@ final class SlotGrid: NSView {
         slot.layoutSubtreeIfNeeded()
         terminal.onFocus = { [store] in store.focus(id) }
         terminal.onWordClick = { [weak self] word in self?.onWordClick(id, word) }
+        terminal.namesFile = { [store] word in store.sessions[id].map { FileLink.existing(word, folder: $0.folder) != nil } == true }
+        terminal.onLinkHover = { [weak slot] in slot?.showLink($0) }
         terminal.onClose = { [weak self] isAlive in self?.closeRequested(id, isAlive: isAlive) }
         terminal.create(app: engine.app, command: Tmux.attachCommand(id), folder: session.folder)
     }

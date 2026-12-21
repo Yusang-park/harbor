@@ -9,6 +9,12 @@ final class SurfaceView: NSView {
     var onFocus: () -> Void = {}
     /// A plain click landed on this word. It may be a file path.
     var onWordClick: (String) -> Void = { _ in }
+    /// Whether a word names a file, so it is underlined under the pointer.
+    var namesFile: (String) -> Bool = { _ in false }
+    /// The file name under the pointer, in this view's coordinates, or nil when there is none.
+    var onLinkHover: (NSRect?) -> Void = { _ in }
+    /// The last word under the pointer and whether it names a file, so a file is looked up once per word.
+    private var hoveredWord: (text: String, isFile: Bool)?
     private(set) var surface: ghostty_surface_t?
     private var markedText = ""
     /// Non-nil while a key-down event is being interpreted by the input method.
@@ -115,6 +121,7 @@ final class SurfaceView: NSView {
     // MARK: Keyboard
 
     override func keyDown(with event: NSEvent) {
+        onLinkHover(nil)
         guard let surface else { return }
         let wanted = GhosttyInput.flags(ghostty_surface_key_translation_mods(surface, GhosttyInput.mods(event.modifierFlags)))
         var translationMods = event.modifierFlags
@@ -346,7 +353,24 @@ final class SurfaceView: NSView {
     override func rightMouseUp(with event: NSEvent) { button(event, GHOSTTY_MOUSE_RELEASE, GHOSTTY_MOUSE_RIGHT) }
     override func otherMouseDown(with event: NSEvent) { button(event, GHOSTTY_MOUSE_PRESS, GHOSTTY_MOUSE_MIDDLE) }
     override func otherMouseUp(with event: NSEvent) { button(event, GHOSTTY_MOUSE_RELEASE, GHOSTTY_MOUSE_MIDDLE) }
-    override func mouseMoved(with event: NSEvent) { position(event) }
+    override func mouseMoved(with event: NSEvent) {
+        position(event)
+        showLinkUnderMouse()
+    }
+
+    override func mouseExited(with event: NSEvent) { onLinkHover(nil) }
+
+    private func showLinkUnderMouse() {
+        guard let surface else { return }
+        var text = ghostty_text_s()
+        guard ghostty_surface_quicklook_word(surface, &text) else { return onLinkHover(nil) }
+        defer { ghostty_surface_free_text(surface, &text) }
+        let word = String(decoding: UnsafeRawBufferPointer(start: text.text, count: Int(text.text_len)), as: UTF8.self)
+        if hoveredWord?.text != word { hoveredWord = (word, namesFile(word)) }
+        guard hoveredWord?.isFile == true else { return onLinkHover(nil) }
+        let width = CGFloat(word.count) * cellSize.width
+        onLinkHover(NSRect(x: text.tl_px_x, y: bounds.height - text.tl_px_y - cellSize.height, width: width, height: cellSize.height))
+    }
     override func rightMouseDragged(with event: NSEvent) { position(event) }
     override func otherMouseDragged(with event: NSEvent) { position(event) }
 
@@ -364,6 +388,7 @@ final class SurfaceView: NSView {
     }
 
     override func scrollWheel(with event: NSEvent) {
+        onLinkHover(nil)
         guard let surface else { return }
         let speed = event.hasPreciseScrollingDeltas ? 2.0 : 1.0
         ghostty_surface_mouse_scroll(surface, event.scrollingDeltaX * speed, event.scrollingDeltaY * speed, GhosttyInput.scrollMods(event))

@@ -26,6 +26,8 @@ final class WorkspaceStore: ObservableObject {
     @Published private(set) var longTerm: [String] = []
     /// The last line an agent wrote, for the long-term screen.
     @Published private(set) var notes: [String: String] = [:]
+    /// The session the sorting just moved to another tab. Its tab and its slot light up for a moment.
+    @Published private(set) var arrivedID: String?
     @Published var isTranscribing = false
     /// The session being dragged, so the tab row can show where it may go.
     /// Sessions with an open menu, such as a permission question.
@@ -42,6 +44,8 @@ final class WorkspaceStore: ObservableObject {
 
     var allWaiting: [Waiting] { waiting + automationWaiting }
     nonisolated static let automationPrefix = "automation:"
+    /// How long a session the sorting moved stays lit, in seconds.
+    static let arrivalLight = 2.0
 
     /// How many sessions gather in a tab before the project gets another one.
     var sessionLimit = { TabLayout.columnCount }
@@ -161,6 +165,15 @@ final class WorkspaceStore: ObservableObject {
         changed()
     }
 
+    /// Closes every session of a tab. The tab goes with its last session, unless it is the only tab.
+    func closeTab(_ tabID: String) {
+        guard let tab = tabs.first(where: { $0.id == tabID }) else { return }
+        tab.layout.sessions.forEach(close)
+        guard tab.layout.sessions.isEmpty, tabs.count > 1, let index = tabs.firstIndex(where: { $0.id == tabID }) else { return }
+        tabs.remove(at: index)
+        if selectedTabID == tabID { selectTab(tabs[min(index, tabs.count - 1)].id) } else { changed() }
+    }
+
     private func takeOutOfTab(_ id: String) {
         guard let tabIndex = tabs.firstIndex(where: { $0.layout.sessions.contains(id) }) else { return }
         let position = tabs[tabIndex].layout.sessions.firstIndex(of: id)!
@@ -203,6 +216,14 @@ final class WorkspaceStore: ObservableObject {
             return save()
         }
         move(id, to: tabs[indexOfTab(for: project)].id)
+        light(id)
+    }
+
+    private func light(_ id: String) {
+        arrivedID = id
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.arrivalLight) { [weak self] in
+            if self?.arrivedID == id { self?.arrivedID = nil }
+        }
     }
 
     /// Moves a session by hand into another tab.
@@ -267,8 +288,9 @@ final class WorkspaceStore: ObservableObject {
 
     /// Ends the session's processes and frees its slot.
     func close(_ id: String) {
-        Tmux.run(["kill-session", "-t", "=" + id])
+        // The terminal goes first, so it never draws its program ending.
         remove(id)
+        Tmux.run(["kill-session", "-t", "=" + id])
     }
 
     func remove(_ id: String) {

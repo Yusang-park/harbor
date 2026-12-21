@@ -4,6 +4,7 @@ import SwiftUI
 @MainActor
 protocol SessionActions: AnyObject {
     func renameTab(_ tab: WorkTab)
+    func closeTab(_ tab: WorkTab)
     func rename(_ sessionID: String)
     func close(_ sessionID: String)
     func setMode(_ mode: Mode)
@@ -77,8 +78,12 @@ struct TopBars: View {
             HStack(spacing: 0) {
                 ForEach(Array(store.tabs.enumerated()), id: \.element.id) { index, tab in
                     TabItem(title: store.title(of: tab), status: store.status(of: tab), number: index + 1,
-                            isSelected: tab.id == store.selectedTabID, isDropTarget: row.spot == .tab(tab.id)) { click(tab) }
-                        .contextMenu { Button(Labels.renameTab) { actions.renameTab(tab) } }
+                            isSelected: tab.id == store.selectedTabID, isDropTarget: row.spot == .tab(tab.id),
+                            hasArrival: store.arrivedID.map(tab.layout.sessions.contains) == true) { click(tab) }
+                        .contextMenu {
+                            Button(Labels.renameTab) { actions.renameTab(tab) }
+                            Button(Labels.closeTab) { actions.closeTab(tab) }
+                        }
                         .offset(x: draggedTab == tab.id ? dragOffset : 0)
                         .zIndex(draggedTab == tab.id ? 1 : 0)
                         .gesture(tabDrag(tab))

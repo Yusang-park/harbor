@@ -134,7 +134,7 @@ struct AutomationEditor: View {
         }
         .font(.mono(14))
         .foregroundStyle(Color.theme(\.text))
-        .onAppear { focus = draft.field }
+        .onShown { focus = draft.field }
         .onChange(of: draft.field) { _, field in focus = field }
         .onChange(of: focus) { _, field in if let field { draft.field = field } }
     }

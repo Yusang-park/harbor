@@ -31,6 +31,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var center: CenterView!
     private var draft: AnyObject?
     private var previewObserver: Any?
+    /// The session whose file link opened the file shown beside the sessions.
+    private var previewSessionID: String?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Theme.registerFonts()
@@ -51,6 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.onLayoutChange = { [unowned self] in
             endPeek()
             grid.reload()
+            closePreviewIfItsSessionLeft()
         }
         store.onPeek = { [unowned self] in showPeek($0) }
         store.onFocusChange = { [grid] in grid.focusTerminal() }
@@ -321,18 +324,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// A clicked word that names a file opens beside the sessions. Clicking it again closes it.
     private func showFile(named word: String, from sessionID: String) {
         guard let folder = store.sessions[sessionID]?.folder else { return }
-        let candidates = FileLink.candidates(word, folder: folder)
-        guard !candidates.isEmpty else { return }
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            var isFolder: ObjCBool = false
-            let found = candidates.first { FileManager.default.fileExists(atPath: $0, isDirectory: &isFolder) && !isFolder.boolValue }
-            guard let found else { return }
-            DispatchQueue.main.async {
-                guard let self else { return }
-                let url = URL(filePath: found)
-                self.app.preview = self.app.preview == url ? nil : url
-            }
-        }
+        guard let found = FileLink.existing(word, folder: folder) else { return }
+        let url = URL(filePath: found)
+        app.preview = app.preview == url ? nil : url
+        previewSessionID = app.preview == nil ? nil : sessionID
+    }
+
+    /// The file stays open only while the session that opened it is on screen.
+    private func closePreviewIfItsSessionLeft() {
+        guard let id = previewSessionID, !store.selectedTab.layout.sessions.contains(id) else { return }
+        app.preview = nil
+        previewSessionID = nil
     }
 
     private func showPeek(_ id: String) {
@@ -434,6 +436,20 @@ extension AppDelegate: SessionActions {
 
     func rename(_ sessionID: String) { askName(store.title(of: sessionID)) { [store] in store.rename(sessionID, to: $0) } }
     func renameTab(_ tab: WorkTab) { askName(store.title(of: tab)) { [store] in store.renameTab(tab.id, to: $0) } }
+
+    func closeTab(_ tab: WorkTab) {
+        let count = tab.layout.sessions.count
+        guard count > 0 else { return store.closeTab(tab.id) }
+        let alert = NSAlert()
+        alert.messageText = Labels.closeTabQuestion
+        alert.informativeText = "\(store.title(of: tab))\n\(Labels.closeTabDetail(count))"
+        alert.addButton(withTitle: Labels.close)
+        alert.addButton(withTitle: Labels.cancel)
+        alert.beginSheetModal(for: window) { [store, grid] response in
+            if response == .alertFirstButtonReturn { store.closeTab(tab.id) }
+            grid.focusTerminal()
+        }
+    }
 
     func close(_ sessionID: String) {
         let alert = NSAlert()

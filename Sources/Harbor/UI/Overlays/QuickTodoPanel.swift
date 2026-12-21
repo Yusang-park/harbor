@@ -114,7 +114,7 @@ struct QuickTodoPanel: View {
         }
         .font(.mono(14))
         .foregroundStyle(Color.theme(\.text))
-        .onAppear { focus = .text }
+        .onShown { focus = .text }
         .onChange(of: draft.field) { _, field in focus = field == .project ? nil : field }
     }
 }

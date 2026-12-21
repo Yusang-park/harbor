@@ -29,8 +29,7 @@ public struct ScreenReading: Equatable {
             .filter { $0.range(of: #"^[└⎿]\s*Tip:"#, options: .regularExpression) == nil }
         let tail = Array(lines.reversed().drop { $0.isEmpty }.prefix(24).reversed())
 
-        if let first = tail.firstIndex(where: { $0.range(of: #"^[❯›]\s*\d+\.\s"#, options: .regularExpression) != nil })
-            ?? tail.firstIndex(where: { $0.lowercased().hasPrefix("enter to confirm") }) {
+        if let first = openMenu(in: tail) ?? tail.firstIndex(where: { $0.lowercased().hasPrefix("enter to confirm") }) {
             result.showsChoice = true
             let question = tail[..<first].last { $0.hasSuffix("?") } ?? tail[..<first].last { !$0.isEmpty }
             result.note = question.map(clean) ?? ""
@@ -44,6 +43,16 @@ public struct ScreenReading: Equatable {
         result.finishLine = lines.last { $0.range(of: finishPattern, options: .regularExpression) != nil } ?? ""
         result.endsWithQuestion = result.note.hasSuffix("?")
         return result
+    }
+
+    /// The cursor line of a menu still open at the bottom. A message the person sent that starts with "1." looks
+    /// the same, but the input box (a rule or an empty prompt) always follows it.
+    private static func openMenu(in tail: [String]) -> Int? {
+        guard let cursor = tail.lastIndex(where: { $0.range(of: #"^[❯›]\s*\d+\.\s"#, options: .regularExpression) != nil }) else { return nil }
+        let isInputBox: (String) -> Bool = {
+            ($0.count > 10 && $0.allSatisfy { $0 == "─" }) || $0.range(of: #"^[❯›](\s+\D|\s*$)"#, options: .regularExpression) != nil
+        }
+        return tail[(cursor + 1)...].contains(where: isInputBox) ? nil : cursor
     }
 
     private static func lastSentence(_ lines: [String]) -> String {

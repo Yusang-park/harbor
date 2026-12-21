@@ -132,7 +132,7 @@ struct NewSessionPanel: View {
         }
         .font(.mono(14))
         .foregroundStyle(Color.theme(\.text))
-        .onAppear { isTyping = true }
+        .onShown { isTyping = true }
         .onChange(of: draft.field) { _, field in isTyping = field == .message }
     }
 }

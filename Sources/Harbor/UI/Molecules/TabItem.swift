@@ -7,6 +7,8 @@ struct TabItem: View {
     let number: Int
     let isSelected: Bool
     let isDropTarget: Bool
+    /// The sorting just moved a session into this tab.
+    let hasArrival: Bool
     let onSelect: () -> Void
 
     var body: some View {
@@ -19,6 +21,8 @@ struct TabItem: View {
         .frame(maxWidth: 300, maxHeight: .infinity)
         .background(isDropTarget ? Color.theme(\.blue).opacity(0.3) : isSelected ? Color.theme(\.raised) : .clear)
         .overlay(alignment: .trailing) { Color.theme(\.line).frame(width: 1) }
+        .overlay { if hasArrival { Rectangle().strokeBorder(Color.theme(\.blue), lineWidth: 2).background(Color.theme(\.blue).opacity(0.15)) } }
+        .animation(.easeOut(duration: 0.3), value: hasArrival)
         .contentShape(Rectangle())
         // A tap gesture rather than a button, so the tab can also be dragged.
         .onTapGesture(perform: onSelect)

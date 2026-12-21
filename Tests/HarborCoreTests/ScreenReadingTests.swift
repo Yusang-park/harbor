@@ -43,6 +43,20 @@ final class ScreenReadingTests: XCTestCase {
         XCTAssertEqual(reading.note, "Do you want to proceed?")
     }
 
+    func testSentMessageThatStartsWithANumberIsNoChoice() {
+        let screen = "❯ 1. 모달 키보드가 안 됨\n  2. 닫을 때 깜빡임\n\n⏺ 확인하겠습니다.\n\n✻ Thinking…\n\(rule)\n❯ \n\(rule)\n  ⏵⏵ auto mode on"
+        XCTAssertFalse(ScreenReading.read(screen, title: "✳ 작업").showsChoice)
+        let codex = "› 1. Fix the modal\n  2. Fix the flicker\n\n• Looking.\n\n› Ask Codex to do anything"
+        XCTAssertFalse(ScreenReading.read(codex, title: "x").showsChoice)
+    }
+
+    func testMenuBelowANumberedMessageIsAChoice() {
+        let screen = "❯ 1. 모달 고쳐 줘\n\n⏺ Bash(git push)\n\nDo you want to proceed?\n❯ 1. Yes\n  2. No\n\nEsc to cancel"
+        let reading = ScreenReading.read(screen, title: "✳ 작업")
+        XCTAssertTrue(reading.showsChoice)
+        XCTAssertEqual(reading.note, "Do you want to proceed?")
+    }
+
     func testTrustScreenIsAChoice() {
         XCTAssertTrue(ScreenReading.read("Trust this folder?\n ❯ No, exit\n   Yes\n enter to confirm · esc to cancel", title: "").showsChoice)
     }

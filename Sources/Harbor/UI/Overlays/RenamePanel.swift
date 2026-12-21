@@ -52,7 +52,7 @@ struct RenamePanel: View {
         }
         .font(.mono(14))
         .foregroundStyle(Color.theme(\.text))
-        .onAppear {
+        .onShown {
             isTyping = true
             // The old name starts selected, so typing replaces it.
             DispatchQueue.main.async { NSApp.sendAction(#selector(NSResponder.selectAll(_:)), to: nil, from: nil) }

@@ -25,6 +25,11 @@ enum Labels {
     static var save: String { pick("저장", "Save") }
     static var name: String { pick("이름", "Name") }
     static var closeQuestion: String { pick("이 세션을 닫을까요?", "Close this session?") }
+    static var closeTab: String { pick("탭 닫기", "Close tab") }
+    static var closeTabQuestion: String { pick("이 탭을 닫을까요?", "Close this tab?") }
+    static func closeTabDetail(_ count: Int) -> String {
+        pick("세션 \(count)개와 실행 중인 작업이 모두 종료됩니다.", "Its \(count) sessions close, and anything running in them stops.")
+    }
     static var closeDetail: String { pick("실행 중인 작업도 함께 종료됩니다.", "Anything running in it stops too.") }
     static var nextTab: String { pick("다음 탭", "Next tab") }
     static var previousTab: String { pick("이전 탭", "Previous tab") }
