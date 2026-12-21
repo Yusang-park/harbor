@@ -16,6 +16,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var shortcuts = ShortcutCenter(settings: settings, store: store) { [unowned self] in perform($0) }
     private var window: NSWindow!
     private var overlayView: NSView?
+    /// The overlay is a panel beside the sidebar, not a window over everything.
+    private var overlayIsDocked = false
+    /// The sidebar reopens on the tab it last showed.
+    private var lastSidebar = SidebarTab.todo
     private var translation: Translation?
     private var settingsScreen: SettingsScreen?
     private var peek: (view: PeekView, returnTo: String?)?
@@ -85,6 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         shortcuts.onSidebar = { [unowned self] in pressSidebarKey($0) }
         sidebarKeys.onSelect = { [unowned self] in openSidebar($0) }
         sidebarKeys.onLeave = { [unowned self] in leaveSidebar() }
+        zone.onPastLeft = { [unowned self] in openSidebar(app.sidebar ?? lastSidebar) }
         dictation.fieldTarget = { [unowned self] in overlayView == nil ? nil : window.firstResponder as? NSTextView }
         grid.reload()
         grid.focusTerminal()
@@ -94,6 +99,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         grid.onTerminalFocus = { [unowned self] in
             zone.leave()
             releaseSidebarCursor()
+            // A docked form lets the sessions be clicked; going there puts it away.
+            if overlayIsDocked { closeOverlay() }
         }
         zoneObserver = zone.$place.sink { [unowned self] place in
             let isOut = place != .sessions
@@ -215,15 +222,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: Overlays
 
-    private func show<Content: View>(_ content: Content, keys: KeyOverlay) {
+    /// A window over the sessions, or with `docked` a panel that wide beside the sidebar, leaving the rest clickable.
+    private func show<Content: View>(_ content: Content, keys: KeyOverlay, docked: CGFloat? = nil) {
         closeOverlay()
         let view = NSHostingView(rootView: content)
         view.sizingOptions = []
         view.safeAreaRegions = []
-        view.frame = window.contentView!.bounds
-        view.autoresizingMask = [.width, .height]
+        let bounds = window.contentView!.bounds
+        if let docked {
+            view.frame = NSRect(x: Sidebar.width, y: WaitingBar.height, width: docked,
+                                height: bounds.height - WaitingBar.height - TopBars.height)
+            view.autoresizingMask = [.height]
+        } else {
+            view.frame = bounds
+            view.autoresizingMask = [.width, .height]
+        }
         window.contentView!.addSubview(view)
         overlayView = view
+        overlayIsDocked = docked != nil
         shortcuts.overlay = keys
         window.makeFirstResponder(view)
     }
@@ -246,7 +262,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: Sidebar
 
     func toggleSidebar() {
-        if app.sidebar == nil { openSidebar(.todo) } else { closeSidebar() }
+        if app.sidebar == nil { openSidebar(lastSidebar) } else { closeSidebar() }
     }
 
     /// F1 to F3 open the sidebar on their tab; pressed again there, they close it.
@@ -257,8 +273,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Shows the tab and gives the sidebar the cursor.
     private func openSidebar(_ tab: SidebarTab) {
         if peek != nil { closePeek() }
+        if app.sidebar != tab { closeOverlay() }
         zone.leave()
         app.sidebar = tab
+        lastSidebar = tab
         app.sidebarHasCursor = true
         center.sidebarWidth = Sidebar.width
         shortcuts.screen = sidebarKeys
@@ -266,6 +284,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func closeSidebar() {
+        closeOverlay()
         app.sidebar = nil
         center.sidebarWidth = 0
         leaveSidebar()
@@ -348,7 +367,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                   closeOverlay()
                               },
                               onClose: { [unowned self] in closeOverlay() })
-        show(QuickTodoPanel(draft: draft, voiceKeys: settings.shortcuts[.dictate]?.label), keys: draft)
+        let voiceKeys = settings.shortcuts[.dictate]?.label
+        // From the open sidebar the form docks beside it; ⌘N brings it up over the sessions.
+        if app.sidebar == .todo {
+            let start = item.map { item in { [unowned self] in closeOverlay(); startSession(for: item) } }
+            let complete = item.map { item in { [unowned self] in closeOverlay(); todos.complete(item.id) } }
+            show(DockedTodoEditor(draft: draft, voiceKeys: voiceKeys, onStart: start, onComplete: complete), keys: draft, docked: DockedTodoEditor.width)
+        } else {
+            show(QuickTodoPanel(draft: draft, voiceKeys: voiceKeys), keys: draft)
+        }
         self.draft = draft
     }
 

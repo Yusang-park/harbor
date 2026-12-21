@@ -10,6 +10,8 @@ final class KeyboardZone: ObservableObject, KeyOverlay {
     enum Place: Equatable { case sessions, tabs(Int), waiting(Int) }
 
     @Published private(set) var place = Place.sessions
+    /// Past the leftmost session the focus keys go into the sidebar.
+    var onPastLeft: () -> Void = {}
     private let store: WorkspaceStore
     private let settings: SettingsStore
     private var observers: Set<AnyCancellable> = []
@@ -31,6 +33,7 @@ final class KeyboardZone: ObservableObject, KeyOverlay {
             }
             if direction == .up, let index = store.tabs.firstIndex(where: { $0.id == store.selectedTabID }) { place = .tabs(index) }
             if direction == .down, !store.allWaiting.isEmpty { place = .waiting(0) }
+            if direction == .left { onPastLeft() }
         case .tabs(let index):
             switch direction {
             case .left: place = .tabs(max(index - 1, 0))

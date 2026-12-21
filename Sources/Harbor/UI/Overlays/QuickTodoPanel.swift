@@ -125,3 +125,75 @@ struct QuickTodoPanel: View {
         .onChange(of: focus) { _, field in if let field { draft.field = field } }
     }
 }
+
+/// The same todo form, docked beside the sidebar instead of over the sessions. It runs the full height,
+/// and a todo already saved can start a session or be completed from it.
+struct DockedTodoEditor: View {
+    static let width: CGFloat = 480
+    @ObservedObject var draft: TodoDraft
+    let voiceKeys: String?
+    let onStart: (() -> Void)?
+    let onComplete: (() -> Void)?
+    @FocusState private var focus: TodoDraft.Field?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(draft.original == nil ? Labels.newTodo : Labels.editTodo).fontWeight(.bold)
+                Spacer()
+                KeyAction(keys: "Esc", title: Labels.close) { draft.close() }
+            }
+            .padding(.horizontal, 20).frame(height: 38)
+            HorizontalLine()
+            VStack(alignment: .leading, spacing: 22) {
+                if let problem = draft.problem { Text(problem).foregroundStyle(Color.theme(\.yellow)) }
+                field(Labels.todo, isActive: draft.field == .text) {
+                    TextField("", text: $draft.text, prompt: Text(Labels.todoHint).foregroundStyle(Color.theme(\.dim)), axis: .vertical)
+                        .textFieldStyle(.plain).font(.mono(15)).lineLimit(3...14).focused($focus, equals: .text)
+                }
+                ChoiceField(title: Labels.project, value: draft.project, isActive: draft.field == .project) { draft.stepProject(by: $0) }
+                field(Labels.dueDay, isActive: draft.field == .due) {
+                    TextField("", text: $draft.due, prompt: Text(Labels.dueHint).foregroundStyle(Color.theme(\.dim)))
+                        .textFieldStyle(.plain).focused($focus, equals: .due)
+                }
+                AttachmentStrip(attachments: draft.attachments)
+            }
+            .padding(20)
+            Spacer(minLength: 0)
+            HorizontalLine()
+            HStack(spacing: 18) {
+                KeyAction(keys: "Enter", title: Labels.save) { draft.save() }
+                KeyAction(keys: "Tab", title: Labels.todoFields) { draft.field = .project }
+                if let onStart { KeyAction(keys: nil, title: Labels.startSession, action: onStart) }
+                if let onComplete { KeyAction(keys: nil, title: Labels.done, action: onComplete) }
+                Spacer()
+            }
+            .padding(.horizontal, 20).frame(height: 48)
+            HStack(spacing: 18) {
+                if let voiceKeys { KeyAction(keys: voiceKeys, title: Labels.voice) {} }
+                KeyAction(keys: "⌃V", title: Labels.pasteImage) { _ = draft.attachments.paste() }
+                Spacer()
+            }
+            .padding(.horizontal, 20).padding(.bottom, 14)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .font(.mono(14))
+        .foregroundStyle(Color.theme(\.text))
+        .background(Color.theme(\.popover))
+        .overlay(alignment: .trailing) { Color.theme(\.accent).frame(width: 1) }
+        .onShown { focus = .text }
+        .onChange(of: draft.field) { _, field in focus = field == .project ? nil : field }
+        .onChange(of: focus) { _, field in if let field { draft.field = field } }
+    }
+
+    private func field<Content: View>(_ title: String, isActive: Bool, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.mono(11)).foregroundStyle(Color.theme(\.dim))
+            content()
+                .padding(.horizontal, 12).padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.theme(\.background))
+                .border(isActive ? Color.theme(\.accent) : Color.theme(\.line))
+        }
+    }
+}
