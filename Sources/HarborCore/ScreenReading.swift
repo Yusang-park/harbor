@@ -14,6 +14,9 @@ public struct ScreenReading: Equatable {
     public init() {}
 
     private static let finishPattern = #"^(✻ \S+|[─ ]*Worked) for "#
+    /// The spinner line while an agent works, such as "✶ Noodling… (1m 35s · ↓ 8.2k tokens)". It stays while the person
+    /// types the next message, when the "esc to interrupt" hint below it gives way to other hints.
+    private static let spinnerPattern = #"^\S \S+…\s*\(\d"#
     private static let bullets = CharacterSet(charactersIn: "⏺●•■│ \u{00A0}")
 
     public static func isAgent(command: String, title: String) -> Bool {
@@ -35,7 +38,9 @@ public struct ScreenReading: Equatable {
             result.note = question.map(clean) ?? ""
             return result
         }
-        if AgentTitle.isWorking(title) || tail.contains(where: { $0.contains("esc to interrupt") }) {
+        if AgentTitle.isWorking(title) || tail.contains(where: {
+            $0.contains("esc to interrupt") || $0.range(of: spinnerPattern, options: .regularExpression) != nil
+        }) {
             result.isWorking = true
             return result
         }
