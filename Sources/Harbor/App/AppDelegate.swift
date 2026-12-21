@@ -41,6 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var zoneObserver: Any?
     /// The session whose file link opened the file shown beside the sessions.
     private var previewSessionID: String?
+    private var fileSplit: PreviewSplit?
     private let permissions = Permissions()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -90,11 +91,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         previewObserver = app.$preview.sink { [unowned self] url in
             let hadKeys = preview.hasKeys
             preview.show(url)
-            if let peek { peek.view.side = url == nil ? nil : preview } else { center.showsPreview = url != nil }
-            if url != nil { preview.takeKeys() }
-            if url == nil, hadKeys {
-                if let peek { window.makeFirstResponder(peek.view.slot.terminal) } else { restoreFocus() }
+            if let peek {
+                peek.view.side = url == nil ? nil : preview
+                if url == nil, hadKeys { window.makeFirstResponder(peek.view.slot.terminal) }
+            } else if url != nil, let id = previewSessionID {
+                openSplit(with: id)
+            } else if url == nil, fileSplit != nil {
+                closeSplit()
+                restoreFocus()
             }
+            if url != nil { preview.takeKeys() }
         }
         // A clicked file closes on Esc or ⌘W by itself, without asking.
         shortcuts.first = { [unowned self] event in
@@ -107,6 +113,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     return true
                 }
                 if shortcut == settings.shortcuts[.closeSession] { closeOverlay(); return true }
+            }
+            // Beside an open file the focus keys go between the file and its session only.
+            if let fileSplit, let action = settings.action(for: shortcut), [.focusLeft, .focusRight, .focusUp, .focusDown].contains(action) {
+                if action == .focusRight { preview.takeKeys() }
+                if action == .focusLeft { window.makeFirstResponder(fileSplit.slot.terminal) }
+                return true
             }
             guard app.preview != nil, preview.hasKeys else { return false }
             if shortcut == settings.shortcuts[.focusLeft] {
@@ -492,8 +504,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSWorkspace.shared.open(url)
             return
         }
+        previewSessionID = app.preview == url ? nil : sessionID
         app.preview = app.preview == url ? nil : url
-        previewSessionID = app.preview == nil ? nil : sessionID
+    }
+
+    private func openSplit(with id: String) {
+        if let fileSplit, fileSplit.slot.sessionID == id { return }
+        if fileSplit != nil { closeSplit() }
+        let view = PreviewSplit(slot: grid.lend(id), preview: preview)
+        fileSplit = view
+        center.cover = view
+    }
+
+    private func closeSplit() {
+        guard let fileSplit else { return }
+        self.fileSplit = nil
+        center.cover = nil
+        center.reclaimPreview()
+        grid.takeBack(fileSplit.slot)
+        grid.reload()
     }
 
     /// The file stays open only while the session that opened it is on screen.
@@ -506,6 +535,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func showPeek(_ id: String) {
         guard peek?.view.slot.sessionID != id else { return }
         closeOverlay()
+        // A file open with its session closes first: the panel shows files of its own session.
+        if fileSplit != nil { app.preview = nil }
         let returnTo = peek?.returnTo ?? store.focusedID
         endPeek()
         let view = PeekView(slot: grid.lend(id), store: store, settings: settings,
@@ -551,7 +582,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             peek.view.side = nil
             center.reclaimPreview()
             // A file from the peeked session goes with it; one from the sessions stays beside them.
-            if previewSessionID == peek.view.slot.sessionID { app.preview = nil } else { center.showsPreview = app.preview != nil }
+            if previewSessionID == peek.view.slot.sessionID { app.preview = nil } else if app.preview != nil, let id = previewSessionID { openSplit(with: id) }
         }
         shortcuts.overlay = nil
         grid.takeBack(peek.view.slot)

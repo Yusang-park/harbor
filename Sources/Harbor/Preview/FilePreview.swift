@@ -113,12 +113,18 @@ struct FilePreviewHeader: View {
 /// The area under the top rows: the sessions or another screen, with a file beside them when one is open.
 @MainActor
 final class CenterView: NSView {
-    private static let previewShare: CGFloat = 0.4
     let main: NSView
     let sidebar: NSView
     let edge = SidebarEdge()
     let preview: FilePreview
-    var showsPreview = false { didSet { preview.isHidden = !showsPreview; needsLayout = true } }
+    /// A view over the sessions, such as a file split with the session that opened it.
+    var cover: NSView? {
+        didSet {
+            if oldValue !== cover { oldValue?.removeFromSuperview() }
+            if let cover { addSubview(cover, positioned: .below, relativeTo: edge) }
+            needsLayout = true
+        }
+    }
     /// The sidebar pushes the sessions over rather than covering them; zero while it is closed.
     /// Called just before the sessions are pushed over, to hide their redraw.
     var willResizeMain: () -> Void = {}
@@ -152,20 +158,18 @@ final class CenterView: NSView {
         guard preview.superview !== self else { return }
         preview.removeFromSuperview()
         addSubview(preview, positioned: .below, relativeTo: edge)
-        needsLayout = true
+        preview.isHidden = true
     }
 
     override func layout() {
         super.layout()
-        let previewWidth = showsPreview && preview.superview === self ? (bounds.width * Self.previewShare).rounded() : 0
         // Everything jumps to its place; Core Animation would stretch each terminal's picture over a quarter second.
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         sidebar.frame = NSRect(x: 0, y: 0, width: sidebarWidth, height: bounds.height)
-        // The file lies over the right of the sessions: narrowing them would make the agents redraw and lose their scroll.
         main.frame = NSRect(x: sidebarWidth, y: 0, width: bounds.width - sidebarWidth, height: bounds.height)
-        if preview.superview === self { preview.frame = NSRect(x: bounds.width - previewWidth, y: 0, width: previewWidth, height: bounds.height) }
+        cover?.frame = main.frame
         edge.frame = NSRect(x: sidebarWidth - SidebarEdge.width / 2, y: 0, width: SidebarEdge.width, height: bounds.height)
         window?.invalidateCursorRects(for: edge)
     }
