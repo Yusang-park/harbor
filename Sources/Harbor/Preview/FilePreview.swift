@@ -95,6 +95,8 @@ final class CenterView: NSView {
     override var isFlipped: Bool { true }
 
     override func layout() {
+        let started = CACurrentMediaTime()
+        defer { NSLog("Harbor sidebar timing: center layout %.0f ms", (CACurrentMediaTime() - started) * 1000) }
         super.layout()
         let previewWidth = showsPreview ? (bounds.width * Self.previewShare).rounded() : 0
         // Everything jumps to its place; Core Animation would stretch each terminal's picture over a quarter second.

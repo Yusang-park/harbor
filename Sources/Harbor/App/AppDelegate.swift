@@ -281,6 +281,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Shows the tab and gives the sidebar the cursor.
     private func openSidebar(_ tab: SidebarTab) {
+        let started = CACurrentMediaTime()
+        defer {
+            let sync = CACurrentMediaTime() - started
+            DispatchQueue.main.async { NSLog("Harbor sidebar timing: open %.0f ms, to next turn %.0f ms", sync * 1000, (CACurrentMediaTime() - started) * 1000) }
+        }
         if peek != nil { closePeek() }
         if app.sidebar != tab { closeOverlay() }
         zone.leave()
