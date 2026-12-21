@@ -311,7 +311,6 @@ final class WorkspaceStore: ObservableObject {
     func focus(_ id: String) {
         guard id != focusedID else { return }
         focusedID = id
-        settle(id)
         save()
         onFocusChange()
     }
@@ -329,7 +328,6 @@ final class WorkspaceStore: ObservableObject {
         }
         selectedTabID = tab.id
         focusedID = id
-        settle(id)
         changed()
     }
 
@@ -341,7 +339,6 @@ final class WorkspaceStore: ObservableObject {
     func openWaiting(_ id: String) {
         if id.hasPrefix(Self.automationPrefix) { return onOpenAutomation(String(id.dropFirst(Self.automationPrefix.count))) }
         onPeek(id)
-        settle(id)
     }
 
     /// Puts the cursor back after a waiting session was shown.
@@ -361,11 +358,6 @@ final class WorkspaceStore: ObservableObject {
         if id.hasPrefix(Self.automationPrefix) { return onDismissAutomation(String(id.dropFirst(Self.automationPrefix.count))) }
         statuses[id] = .idle
         waiting.removeAll { $0.id == id }
-    }
-
-    /// Looking at a finished session takes it off the waiting bar.
-    private func settle(_ id: String) {
-        if statuses[id] == .done { dismissWaiting(id) }
     }
 
     private func changed() {

@@ -73,7 +73,7 @@ final class ScreenReadingTests: XCTestCase {
         let finished = ScreenReading()
         XCTAssertEqual(SessionStatus.next(from: .working, reading: finished, isFocused: false), .done)
         XCTAssertEqual(SessionStatus.next(from: .working, reading: finished, isFocused: true), .idle)
-        XCTAssertEqual(SessionStatus.next(from: .done, reading: finished, isFocused: true), .idle)
+        XCTAssertEqual(SessionStatus.next(from: .done, reading: finished, isFocused: true), .done)
         XCTAssertEqual(SessionStatus.next(from: .working, reading: question, isFocused: true), .ask)
         XCTAssertEqual(SessionStatus.next(from: .ask, reading: question, isFocused: true), .ask)
         XCTAssertEqual(SessionStatus.next(from: .ask, reading: working, isFocused: false), .working)

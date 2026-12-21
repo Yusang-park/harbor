@@ -146,7 +146,7 @@ Copy `dist/Harbor.app` to `~/Applications`. macOS asks for microphone access the
 - State is saved in the same folder: `workspace.json` (tabs, positions, names, folders, conversations), `settings.json`, `accounts.json`, `automations.json` and `todos.json`. Plain shell output is not restored after a restart.
 - After a restart, Claude Code conversations are found in each account's `sessions` folder (`~/.claude/sessions` for the default account) and Codex conversations in `~/.codex/state_5.sqlite`.
 - Codex uses its one login in `~/.codex`.
-- The waiting bar reads each agent's screen every 1.5 seconds, or every 3 seconds while Harbor is in the background. An open menu or a reply ending in a question needs an answer; other finished replies leave the bar once opened.
+- The waiting bar reads each agent's screen every 1.5 seconds, or every 3 seconds while Harbor is in the background. An open menu or a reply ending in a question needs an answer; other finished replies stay on the bar until they are dismissed with `⌘D`.
 - Worktrees count as their main repository when sessions sort into tabs. Sessions moved by hand and renamed tabs are left where they are.
 - Usage is read every 15 minutes from Claude Code's `/usage` and from Codex's app server.
 - Todos: open Linear issues were moved over once, on 2026-12-20, and keep their issue keys. Harbor does not sync with Linear.

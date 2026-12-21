@@ -15,7 +15,8 @@ public enum SessionStatus: Equatable {
         case .working where reading.endsWithQuestion: return .ask
         case .working: return isFocused ? .idle : .done
         case .ask: return reading.endsWithQuestion ? .ask : .idle
-        case .done: return isFocused ? .idle : .done
+        // Only a dismissal takes a finished session off the waiting bar, not a look at it.
+        case .done: return .done
         case .idle: return .idle
         }
     }
