@@ -267,10 +267,15 @@ final class SurfaceView: NSView {
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .mouseMoved, .inVisibleRect, .activeInKeyWindow], owner: self))
     }
 
-    // Programs in the terminal receive plain clicks. Dragging and double-clicking select text in
-    // Ghostty itself, which keeps the selection after the button is released.
+    // Programs in the terminal receive plain clicks and drags. A drag selects in tmux, which keeps the
+    // earlier lines: past the top or bottom edge it scrolls, and letting go copies the text. Double-clicking
+    // selects a word in Ghostty itself.
 
-    private enum LeftButton { case up, pressed(NSEvent), selecting }
+    private enum LeftButton { case up, pressed(NSEvent), selecting, dragging }
+
+    /// The text tmux copied when a drag ended, for translation.
+    var readDragSelection: () -> String? = { nil }
+    private var hasDragSelection = false
 
     override func mouseDown(with event: NSEvent) {
         bringsHarborForward = window?.isKeyWindow == false
@@ -288,12 +293,14 @@ final class SurfaceView: NSView {
         switch leftButton {
         case .up: position(event)
         case .selecting: position(event, adding: .shift)
+        case .dragging: position(event)
         case .pressed(let start):
             let from = start.locationInWindow, to = event.locationInWindow
             guard hypot(to.x - from.x, to.y - from.y) > 3 else { return }
             clearSelection()
-            startSelecting(at: start)
-            position(event, adding: .shift)
+            leftButton = .dragging
+            button(start, GHOSTTY_MOUSE_PRESS, GHOSTTY_MOUSE_LEFT)
+            position(event)
         }
     }
 
@@ -301,6 +308,10 @@ final class SurfaceView: NSView {
         switch leftButton {
         case .up: return
         case .selecting: button(event, GHOSTTY_MOUSE_RELEASE, GHOSTTY_MOUSE_LEFT, adding: .shift)
+        case .dragging:
+            button(event, GHOSTTY_MOUSE_RELEASE, GHOSTTY_MOUSE_LEFT)
+            hasDragSelection = true
+            hasNewSelection = false
         case .pressed where bringsHarborForward: break
         case .pressed(let start):
             clearSelection()
@@ -326,6 +337,7 @@ final class SurfaceView: NSView {
     private func startSelecting(at event: NSEvent) {
         leftButton = .selecting
         hasNewSelection = true
+        hasDragSelection = false
         button(event, GHOSTTY_MOUSE_PRESS, GHOSTTY_MOUSE_LEFT, adding: .shift)
     }
 
@@ -338,6 +350,11 @@ final class SurfaceView: NSView {
 
     /// The selected text, given once per selection so a leftover highlight does not catch later keys.
     func takeSelection() -> String? {
+        if hasDragSelection {
+            hasDragSelection = false
+            let text = readDragSelection()?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return text?.isEmpty == false ? text : nil
+        }
         guard hasNewSelection, let surface, ghostty_surface_has_selection(surface) else { return nil }
         var text = ghostty_text_s()
         guard ghostty_surface_read_selection(surface, &text) else { return nil }

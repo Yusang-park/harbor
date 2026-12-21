@@ -214,6 +214,7 @@ final class SlotGrid: NSView {
         terminal.onWordClick = { [weak self] word in self?.onWordClick(id, word) }
         terminal.namesFile = { [store] word in store.sessions[id].map { FileLink.existing(word, folder: $0.folder) != nil } == true }
         terminal.onLinkHover = { [weak slot] in slot?.showLink($0) }
+        terminal.readDragSelection = { Tmux.copiedText() }
         terminal.onClose = { [weak self] isAlive in self?.closeRequested(id, isAlive: isAlive) }
         terminal.create(app: engine.app, command: Tmux.attachCommand(id), folder: session.folder)
     }

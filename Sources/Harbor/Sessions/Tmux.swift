@@ -44,6 +44,12 @@ enum Tmux {
             .map(shellQuote).joined(separator: " ")
     }
 
+    /// What a drag in a terminal copied most recently.
+    static func copiedText() -> String? {
+        let result = run(["show-buffer"])
+        return result.succeeded ? result.output : nil
+    }
+
     static func exists(_ session: String) -> Bool { run(["has-session", "-t", "=" + session]).succeeded }
 
     static func ensure(_ session: Session) {
