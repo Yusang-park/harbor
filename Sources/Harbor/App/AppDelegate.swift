@@ -91,6 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let hadKeys = preview.hasKeys
             preview.show(url)
             if let peek { peek.view.side = url == nil ? nil : preview } else { center.showsPreview = url != nil }
+            if url != nil { preview.takeKeys() }
             if url == nil, hadKeys {
                 if let peek { window.makeFirstResponder(peek.view.slot.terminal) } else { restoreFocus() }
             }
@@ -108,6 +109,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if shortcut == settings.shortcuts[.closeSession] { closeOverlay(); return true }
             }
             guard app.preview != nil, preview.hasKeys else { return false }
+            if shortcut == settings.shortcuts[.focusLeft] {
+                if let peek { window.makeFirstResponder(peek.view.slot.terminal) } else { restoreFocus() }
+                return true
+            }
             guard shortcut == Shortcut(53, []) || shortcut == settings.shortcuts[.closeSession] else { return false }
             app.preview = nil
             return true
@@ -118,6 +123,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sidebarKeys.onResize = { [unowned self] in resizeSidebar(to: settings.sidebarWidth + $0, keeps: true) }
         center.edge.onResize = { [unowned self] in resizeSidebar(to: $0, keeps: false) }
         center.edge.onSettle = { [unowned self] in resizeSidebar(to: $0, keeps: true) }
+        zone.onPastRight = { [unowned self] in if app.preview != nil { preview.takeKeys() } }
         zone.onPastLeft = { [unowned self] in openSidebar(app.sidebar ?? lastSidebar) }
         dictation.fieldTarget = { [unowned self] in overlayView == nil ? nil : window.firstResponder as? NSTextView }
         grid.reload()
@@ -507,6 +513,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                             onGoToTab: { [unowned self] in store.open(id) },
                             onEndSession: { [unowned self] in endPeekedSession(id) })
         view.onToggleLongTerm = { [unowned self] in toggleLongTerm() }
+        view.onFocusRight = { [unowned self] in
+            guard app.preview != nil else { return false }
+            preview.takeKeys()
+            return true
+        }
         view.frame = center.frame
         view.autoresizingMask = [.width, .height]
         window.contentView!.addSubview(view)

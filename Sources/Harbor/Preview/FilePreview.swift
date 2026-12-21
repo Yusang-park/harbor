@@ -30,6 +30,8 @@ final class FilePreview: NSView {
     var hasKeys: Bool { (window?.firstResponder as? NSView)?.isDescendant(of: self) == true }
 
     override var acceptsFirstResponder: Bool { true }
+
+    func takeKeys() { window?.makeFirstResponder(self) }
     private var responder: NSKeyValueObservation?
 
     /// Any click inside the file, on its header or on the picture, gives it the keys.

@@ -13,6 +13,8 @@ final class PeekView: NSView, KeyOverlay {
     private let onGoToTab: () -> Void
     private let onEndSession: () -> Void
     var onToggleLongTerm: () -> Void = {}
+    /// The focus key to the right, into the file beside the session.
+    var onFocusRight: () -> Bool = { false }
     private let panel = NSView()
     private static let sideShare: CGFloat = 0.45
     /// A file opened from this session, shown in the panel beside it rather than behind the panel.
@@ -88,6 +90,7 @@ final class PeekView: NSView, KeyOverlay {
             store.dismissWaiting(slot.sessionID)
             onClose()
         case settings.shortcuts[.toggleLongTerm]: onToggleLongTerm()
+        case settings.shortcuts[.focusRight]: return onFocusRight()
         case Shortcut(36, .command): onGoToTab()
         case Shortcut(53, []) where !agentNeedsEscape: onClose()
         default: return false
