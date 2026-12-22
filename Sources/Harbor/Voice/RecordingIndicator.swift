@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import SwiftUI
 
 /// A small panel at the bottom of the screen while dictation listens or writes, above every app,
@@ -7,8 +8,22 @@ import SwiftUI
 final class RecordingIndicator: ObservableObject {
     enum State { case recording, transcribing }
 
-    private static let startSound = NSSound(named: "Glass")
-    private static let endSound = NSSound(named: "Pop")
+    /// Loaded ahead, so the sound plays the moment the key is pressed.
+    private static let startSound = player("Glass")
+    private static let endSound = player("Pop")
+
+    private static func player(_ name: String) -> AVAudioPlayer? {
+        let player = try? AVAudioPlayer(contentsOf: URL(filePath: "/System/Library/Sounds/\(name).aiff"))
+        player?.prepareToPlay()
+        return player
+    }
+
+    /// Loads the sounds and the panel before the first use.
+    func warmUp() {
+        _ = Self.startSound
+        _ = Self.endSound
+        _ = panel
+    }
     private static let bottomMargin: CGFloat = 24
 
     @Published private(set) var state = State.recording
@@ -37,8 +52,8 @@ final class RecordingIndicator: ObservableObject {
 
     func hide() { panel.orderOut(nil) }
 
-    private static func play(_ sound: NSSound?) {
-        sound?.stop()
+    private static func play(_ sound: AVAudioPlayer?) {
+        sound?.currentTime = 0
         sound?.play()
     }
 

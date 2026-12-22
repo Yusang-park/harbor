@@ -23,6 +23,8 @@ final class Dictation {
     private let store: WorkspaceStore
     private let settings: SettingsStore
     private let recorder = VoiceRecorder()
+    /// The microphone takes about half a second to start, so it starts here while the sound and the badge already show.
+    private let audio = DispatchQueue(label: "harbor.dictation.audio")
     let helper = VoiceHelper()
     private let indicator = RecordingIndicator()
     private var phase = Phase.idle
@@ -50,7 +52,8 @@ final class Dictation {
         }, 1, &spec, nil, nil)
         registerHotKey()
         applyKeepsLoaded()
-        if AVCaptureDevice.authorizationStatus(for: .audio) == .authorized { recorder.warmUp() }
+        indicator.warmUp()
+        if AVCaptureDevice.authorizationStatus(for: .audio) == .authorized { audio.async { [recorder] in recorder.warmUp() } }
     }
 
     /// The shortcut works in every app, so speaking can end anywhere.
@@ -111,8 +114,19 @@ final class Dictation {
     }
 
     private func record(field: NSTextView?, session: String?) {
-        do { try recorder.start() } catch { return report(error) }
         indicator.started()
+        let pressed = Date()
+        audio.async { [recorder] in
+            do {
+                try recorder.start()
+                NSLog("Harbor dictation: microphone ready %.2fs after the key", Date().timeIntervalSince(pressed))
+            } catch {
+                DispatchQueue.main.async { [weak self] in
+                    self?.cancel()
+                    self?.report(error)
+                }
+            }
+        }
         helper.start()
         helper.stayLoaded()
         if let field {
@@ -167,7 +181,7 @@ final class Dictation {
         stopDrafts()
         stopWatchingEscape()
         let recording: (url: URL, seconds: Double)?
-        do { recording = try recorder.stop() } catch {
+        do { recording = try audio.sync { [recorder] in try recorder.stop() } } catch {
             indicator.cancelled()
             return report(error)
         }
@@ -195,7 +209,7 @@ final class Dictation {
     }
 
     private func cancel() {
-        recorder.cancel()
+        audio.sync { [recorder] in recorder.cancel() }
         indicator.cancelled()
         stopDrafts()
         // Cancelled, the words typed while speaking go too.
