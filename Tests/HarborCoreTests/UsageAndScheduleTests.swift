@@ -109,6 +109,10 @@ final class UsageAndScheduleTests: XCTestCase {
         XCTAssertEqual(WebLink.url("(https://fromband.com/a).")?.absoluteString, "https://fromband.com/a")
         XCTAssertNil(WebLink.url("src/app.ts"))
         XCTAssertNil(WebLink.url("http://"))
+        XCTAssertEqual(WebLink.url("app.brainl.mumuikseon.com을")?.absoluteString, "https://app.brainl.mumuikseon.com")
+        XCTAssertEqual(WebLink.url("(brainl.mumuikseon.com)에")?.absoluteString, "https://brainl.mumuikseon.com")
+        XCTAssertNil(WebLink.url("docs/studio.md"))
+        XCTAssertNil(WebLink.url("Harbor.app"))
     }
 
     func testAProgramIsNoFileLink() throws {

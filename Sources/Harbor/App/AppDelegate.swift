@@ -531,8 +531,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// A clicked word that names a file opens beside the sessions. Clicking it again closes it.
     private func showFile(named word: String, from sessionID: String) {
-        // A web address opens as a page in the same place.
-        if let page = WebLink.url(word) {
+        // A web address opens as a page in the same place, unless the word names a file here.
+        if let page = WebLink.url(word), store.sessions[sessionID].map({ FileLink.existing(word, folder: $0.folder) == nil }) != false {
             previewSessionID = app.preview == page ? nil : sessionID
             app.preview = app.preview == page ? nil : page
             return
