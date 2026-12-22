@@ -70,8 +70,8 @@ struct LongTermList: View {
             model.onOpen(id)
         }
         .contextMenu {
-            Button(Labels.openSession) { model.onOpen(id) }
-            Button(Labels.sendBack) { model.store.toggleLongTerm(id) }
+            Button(Labels.openSession + "  ↩") { model.onOpen(id) }
+            Button(Labels.sendBack + "  ⌘L") { model.store.toggleLongTerm(id) }
         }
         .hoverable()
     }

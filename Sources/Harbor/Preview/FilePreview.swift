@@ -167,18 +167,19 @@ struct FilePreviewHeader: View {
             Spacer()
             switch app.preview.map(PreviewItem.init) {
             case .file(let url):
-                Button(Labels.openInFinder) { NSWorkspace.shared.activateFileViewerSelecting([url]) }.buttonStyle(.plain)
+                Button(Labels.openInFinder + "  ⌘O") { NSWorkspace.shared.activateFileViewerSelecting([url]) }.buttonStyle(.plain)
                     .foregroundStyle(Color.theme(\.muted)).padding(.horizontal, 6).padding(.vertical, 4).hoverable()
             case .web(let url):
                 Button { NotificationCenter.default.post(name: .reloadPage, object: nil) } label: {
                     HStack(spacing: 6) { Image(systemName: "arrow.clockwise"); Text("⌘R").foregroundStyle(Color.theme(\.dim)) }
                 }
                 .buttonStyle(.plain).foregroundStyle(Color.theme(\.muted)).padding(.horizontal, 6).padding(.vertical, 4).hoverable()
-                Button(Labels.openInBrowser) { NSWorkspace.shared.open(url) }.buttonStyle(.plain)
+                Button(Labels.openInBrowser + "  ⌘O") { NSWorkspace.shared.open(url) }.buttonStyle(.plain)
                     .foregroundStyle(Color.theme(\.muted)).padding(.horizontal, 6).padding(.vertical, 4).hoverable()
             case .iOSSimulator, .android, nil: EmptyView()
             }
             Button { app.preview = nil } label: { Image(systemName: "xmark").frame(width: 24, height: 24).contentShape(Rectangle()) }
+                .help("Esc")
                 .buttonStyle(.plain).foregroundStyle(Color.theme(\.muted)).hoverable()
         }
         .font(.mono(13))

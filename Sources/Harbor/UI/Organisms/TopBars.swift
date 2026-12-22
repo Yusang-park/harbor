@@ -88,8 +88,9 @@ struct TopBars: View {
                         hasArrival: store.arrivedID.map(tab.layout.sessions.contains) == true,
                         hasCursor: zone.place == .tabs(index)) { click(tab) }
                     .contextMenu {
-                        Button(Labels.renameTab) { actions.renameTab(tab) }
-                        Button(Labels.closeTab) { actions.closeTab(tab) }
+                        // On the tab row (⌘⇧↑ from the top session), R renames and Delete closes.
+                        Button(Labels.renameTab + "  R") { actions.renameTab(tab) }
+                        Button(Labels.closeTab + "  ⌫") { actions.closeTab(tab) }
                     }
                     .offset(x: draggedTab == tab.id ? dragOffset : 0)
                     .zIndex(draggedTab == tab.id ? 1 : 0)

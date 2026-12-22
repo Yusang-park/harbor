@@ -145,6 +145,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 preview.reload()
                 return true
             }
+            if shortcut == Shortcut(31, .command), let shown = app.preview {
+                switch PreviewItem(shown) {
+                case .file(let url): NSWorkspace.shared.activateFileViewerSelecting([url])
+                case .web(let url): NSWorkspace.shared.open(url)
+                case .iOSSimulator, .android: break
+                }
+                return true
+            }
             guard shortcut == Shortcut(53, []) || shortcut == settings.shortcuts[.closeSession] else { return false }
             app.preview = nil
             return true
@@ -157,6 +165,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         center.edge.onSettle = { [unowned self] in resizeSidebar(to: $0, keeps: true) }
         zone.onPastRight = { [unowned self] in if app.preview != nil { preview.takeKeys() } }
         zone.onPastLeft = { [unowned self] in openSidebar(app.sidebar ?? lastSidebar) }
+        zone.onOpenAutomations = { [unowned self] in openSidebar(.automations) }
+        zone.onRenameTab = { [unowned self] in if store.tabs.indices.contains($0) { renameTab(store.tabs[$0]) } }
+        zone.onCloseTab = { [unowned self] in if store.tabs.indices.contains($0) { closeTab(store.tabs[$0]) } }
         dictation.fieldTarget = { [unowned self] in overlayView == nil ? nil : window.firstResponder as? NSTextView }
         grid.reload()
         grid.focusTerminal()
@@ -284,6 +295,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .toggleLongTerm: toggleLongTerm()
         case .toggleSidebar: toggleSidebar()
         case .showSimulator: showSimulator()
+        case .moveToPreviousTab: moveFocusedSession(by: -1)
+        case .moveToNextTab: moveFocusedSession(by: 1)
         }
         return true
     }
@@ -401,6 +414,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 MainActor.assumeIsolated { app.isFullScreen = false }
             },
         ]
+    }
+
+    /// Moves the focused session to the tab beside its own; past the last tab it gets a new one.
+    private func moveFocusedSession(by step: Int) {
+        guard let id = store.focusedID, let index = store.tabs.firstIndex(where: { $0.id == store.selectedTabID }) else { return }
+        let target = index + step
+        if target >= store.tabs.count { store.placeInNewTab(id, at: store.tabs.count) }
+        else if target >= 0 { store.place(id, in: store.tabs[target].id) }
     }
 
     private func toggleLongTerm() {

@@ -89,11 +89,11 @@ struct AutomationList: View {
         .contentShape(Rectangle())
         .onTapGesture { model.select(item.id) }
         .contextMenu {
-            Button(Labels.openSession) { model.onOpenSession(item) }
-            Button(Labels.runNow) { store.run(item.id) }
-            Button(Labels.editAutomation) { model.onEdit(item) }
+            Button(Labels.openSession + "  ↩") { model.onOpenSession(item) }
+            Button(Labels.runNow + "  R") { store.run(item.id) }
+            Button(Labels.editAutomation + "  E") { model.onEdit(item) }
             Divider()
-            Button(Labels.delete) { model.onDelete(item) }
+            Button(Labels.delete + "  ⌫") { model.onDelete(item) }
         }
         .hoverable()
     }

@@ -191,6 +191,8 @@ enum Labels {
     static var openInBrowser: String { pick("브라우저에서 열기", "Open in browser") }
     static var iOSSimulator: String { pick("iOS 시뮬레이터", "iOS Simulator") }
     static var noSimulator: String { pick("표시할 기기가 없습니다. iOS 시뮬레이터를 켜거나 Android 에뮬레이터를 만드세요.", "No device to show. Start an iOS Simulator or create an Android emulator first.") }
+    static var moveToPreviousTab: String { pick("세션을 이전 탭으로 옮기기", "Move session to previous tab") }
+    static var moveToNextTab: String { pick("세션을 다음 탭으로 옮기기", "Move session to next tab") }
     static var showSimulator: String { pick("시뮬레이터 보기", "Show simulator") }
     static var copied: String { pick("경로를 복사했습니다", "Path copied") }
     static var once: String { pick("한 번", "Once") }

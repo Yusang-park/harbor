@@ -51,6 +51,7 @@ final class TodoBoardModel: ObservableObject, SidebarList {
         case Shortcut(36, []): onEdit(item)
         case Shortcut(35, []): todos.toggleDoing(item.id)
         case Shortcut(1, []): onStart(item)
+        case Shortcut(0, []): onAutomate(item)
         default: return false
         }
         return true
@@ -101,12 +102,12 @@ struct TodoQueue: View {
         .contentShape(Rectangle())
         .onTapGesture { model.open(item) }
         .contextMenu {
-            Button(Labels.editTodo) { model.open(item) }
-            Button(Labels.startSession) { model.onStart(item) }
-            Button(item.state == .doing ? Labels.stopDoing : Labels.markDoing) { todos.toggleDoing(item.id) }
-            Button(Labels.toAutomation) { model.onAutomate(item) }
+            Button(Labels.editTodo + "  ↩") { model.open(item) }
+            Button(Labels.startSession + "  S") { model.onStart(item) }
+            Button((item.state == .doing ? Labels.stopDoing : Labels.markDoing) + "  P") { todos.toggleDoing(item.id) }
+            Button(Labels.toAutomation + "  A") { model.onAutomate(item) }
             Divider()
-            Button(Labels.done) { todos.complete(item.id) }
+            Button(Labels.done + "  Space") { todos.complete(item.id) }
         }
         .hoverable()
     }

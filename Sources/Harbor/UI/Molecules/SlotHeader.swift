@@ -27,15 +27,16 @@ struct SlotHeader: View {
         .contentShape(Rectangle())
         .hoverable()
         .contextMenu {
-            Button(Labels.rename, action: onRename)
-            Menu(Labels.moveToTab) {
+            Button(Labels.rename + "  ⌘R", action: onRename)
+            // ⌃⌘← and ⌃⌘→ move the focused session to the tab beside its own.
+            Menu(Labels.moveToTab + "  ⌃⌘←→") {
                 ForEach(store.tabs.filter { !$0.layout.sessions.contains(sessionID) }) { tab in
                     Button(store.title(of: tab)) { store.place(sessionID, in: tab.id) }
                 }
                 Button(Labels.newTab) { store.placeInNewTab(sessionID, at: store.tabs.count) }
             }
             Divider()
-            Button(Labels.closeSession, action: onClose)
+            Button(Labels.closeSession + "  ⌘W", action: onClose)
         }
     }
 }
