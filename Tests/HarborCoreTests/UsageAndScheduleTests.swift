@@ -52,6 +52,23 @@ final class UsageAndScheduleTests: XCTestCase {
         XCTAssertFalse(schedule.isDue(lastRun: date("2026-12-20T11:00:00"), created: created, now: date("2026-12-20T12:00:00"), calendar: calendar))
     }
 
+    func testRunsOnceOnItsDay() {
+        let schedule = Schedule(hour: 9, minute: 0, day: "2026-12-24")
+        let created = date("2026-12-20T12:00:00")
+        XCTAssertEqual(schedule.next(after: created, calendar: calendar), date("2026-12-24T09:00:00"))
+        XCTAssertEqual(schedule.next(after: date("2026-12-24T10:00:00"), calendar: calendar), .distantFuture)
+        XCTAssertFalse(schedule.isDue(lastRun: nil, created: created, now: date("2026-12-24T08:59:00"), calendar: calendar))
+        XCTAssertTrue(schedule.isDue(lastRun: nil, created: created, now: date("2026-12-24T09:00:00"), calendar: calendar))
+        XCTAssertFalse(schedule.isDue(lastRun: date("2026-12-24T09:00:00"), created: created, now: date("2026-12-25T09:00:00"), calendar: calendar))
+        XCTAssertEqual(schedule.time(on: date("2026-12-24T00:00:00"), calendar: calendar), date("2026-12-24T09:00:00"))
+        XCTAssertNil(schedule.time(on: date("2026-12-25T00:00:00"), calendar: calendar))
+    }
+
+    func testOldSchedulesWithoutADayStillRead() throws {
+        let schedule = try JSONDecoder().decode(Schedule.self, from: Data(#"{"hour":9,"minute":0,"weekdays":[]}"#.utf8))
+        XCTAssertFalse(schedule.isOnce)
+    }
+
     func testReadsTime() {
         XCTAssertTrue(Schedule.time("9:05")! == (9, 5))
         XCTAssertNil(Schedule.time("25:00"))

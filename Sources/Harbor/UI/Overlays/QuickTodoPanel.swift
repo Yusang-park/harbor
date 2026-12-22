@@ -137,6 +137,7 @@ struct DockedTodoEditor: View {
     let voiceKeys: String?
     let onStart: (() -> Void)?
     let onComplete: (() -> Void)?
+    let onAutomate: (() -> Void)?
     @FocusState private var focus: TodoDraft.Field?
 
     var body: some View {
@@ -169,6 +170,7 @@ struct DockedTodoEditor: View {
                 KeyAction(keys: "Tab", title: Labels.todoFields) { draft.field = .project }
                 if let onStart { KeyAction(keys: nil, title: Labels.startSession, action: onStart) }
                 if let onComplete { KeyAction(keys: nil, title: Labels.done, action: onComplete) }
+                if let onAutomate { KeyAction(keys: nil, title: Labels.toAutomation, action: onAutomate) }
                 Spacer()
             }
             .padding(.horizontal, 20).frame(height: 48)

@@ -61,6 +61,17 @@ final class AutomationStore: ObservableObject {
         persist()
     }
 
+    /// One that ran once leaves the list the day after its run, once its result was read.
+    private func dropFinished(now: Date) {
+        let finished = automations.filter { automation in
+            guard automation.schedule.isOnce, let run = automation.lastRun, !unread.contains(automation.id) else { return false }
+            return !Calendar.current.isDate(run.started, inSameDayAs: now)
+        }
+        guard !finished.isEmpty else { return }
+        automations.removeAll { item in finished.contains { $0.id == item.id } }
+        persist()
+    }
+
     func run(_ id: String) {
         guard let automation = automation(id), !running.contains(id) else { return }
         running.insert(id)
@@ -80,6 +91,7 @@ final class AutomationStore: ObservableObject {
 
     private func runDue() {
         let now = Date()
+        dropFinished(now: now)
         for automation in automations where automation.schedule.isDue(lastRun: automation.lastRun?.started, created: automation.created, now: now) {
             run(automation.id)
         }

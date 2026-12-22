@@ -434,7 +434,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if app.sidebar == .todo {
             let start = item.map { item in { [unowned self] in closeOverlay(); startSession(for: item) } }
             let complete = item.map { item in { [unowned self] in closeOverlay(); todos.complete(item.id) } }
-            show(DockedTodoEditor(draft: draft, voiceKeys: voiceKeys, onStart: start, onComplete: complete), keys: draft, docked: DockedTodoEditor.width)
+            let handOver = item.map { item in { [unowned self] in closeOverlay(); automate(item) } }
+            show(DockedTodoEditor(draft: draft, voiceKeys: voiceKeys, onStart: start, onComplete: complete, onAutomate: handOver),
+                 keys: draft, docked: DockedTodoEditor.width)
         } else {
             show(QuickTodoPanel(draft: draft, voiceKeys: voiceKeys), keys: draft)
         }
@@ -482,13 +484,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// A todo becomes the first message of a new session in its project's folder.
-    private func startSession(for item: TodoItem) {
-        let text = ([item.title] + [item.link].compactMap { $0 }).joined(separator: "\n")
-        let folder = item.project.flatMap { project in
+    private func folder(of item: TodoItem) -> String? {
+        item.project.flatMap { project in
             store.recentFolders.first { URL(filePath: $0).lastPathComponent.lowercased().filter { $0.isLetter || $0.isNumber }
                 == project.lowercased().filter { $0.isLetter || $0.isNumber } }
         }
-        openNewSession(text: text, folder: folder)
+    }
+
+    /// The todo becomes an automation that runs once; it leaves the todo list when the automation is saved.
+    private func automate(_ item: TodoItem) {
+        let text = ([item.title] + [item.link].compactMap { $0 }).joined(separator: "\n")
+        let draft = AutomationDraft(todo: text, folder: folder(of: item) ?? store.recentFolders[0], day: item.due,
+                                    onSave: { [unowned self] in
+                                        automations.save($0)
+                                        todos.complete(item.id)
+                                        automationModel.selectedID = $0.id
+                                        closeOverlay()
+                                    },
+                                    onClose: { [unowned self] in closeOverlay() })
+        show(AutomationEditor(draft: draft), keys: draft)
+        self.draft = draft
+    }
+
+    private func startSession(for item: TodoItem) {
+        let text = ([item.title] + [item.link].compactMap { $0 }).joined(separator: "\n")
+        openNewSession(text: text, folder: folder(of: item))
         if let draft = draft as? NewSessionDraft { item.images.forEach { draft.attachments.add(URL(filePath: $0)) } }
     }
 
