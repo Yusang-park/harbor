@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// A small panel at the top of the screen while dictation listens or writes, above every app,
+/// A small panel at the bottom of the screen while dictation listens or writes, above every app,
 /// since the shortcut works in every app. A sound marks the start and the end.
 @MainActor
 final class RecordingIndicator: ObservableObject {
@@ -9,11 +9,11 @@ final class RecordingIndicator: ObservableObject {
 
     private static let startSound = NSSound(named: "Glass")
     private static let endSound = NSSound(named: "Pop")
-    private static let topMargin: CGFloat = 12
+    private static let bottomMargin: CGFloat = 24
 
     @Published private(set) var state = State.recording
     /// What was said so far, written down while speaking goes on.
-    @Published var draft = "" { didSet { if panel.isVisible { fit() } } }
+    @Published var draft = "" { didSet { if panel.isVisible { fitAfterUpdate() } } }
     var endKeys: () -> String? = { nil }
     private lazy var panel = makePanel()
 
@@ -45,15 +45,19 @@ final class RecordingIndicator: ObservableObject {
     private func show(_ state: State) {
         self.state = state
         fit()
+        fitAfterUpdate()
         panel.orderFrontRegardless()
     }
+
+    /// The text is drawn on the next pass; measured before it, the panel would keep the old height and cut it off.
+    private func fitAfterUpdate() { DispatchQueue.main.async { [weak self] in self?.fit() } }
 
     private func fit() {
         let size = panel.contentView!.fittingSize
         panel.setContentSize(size)
         if let screen = NSScreen.main {
             let frame = screen.visibleFrame
-            panel.setFrameOrigin(NSPoint(x: frame.midX - size.width / 2, y: frame.maxY - size.height - Self.topMargin))
+            panel.setFrameOrigin(NSPoint(x: frame.midX - size.width / 2, y: frame.minY + Self.bottomMargin))
         }
     }
 
@@ -78,7 +82,8 @@ private struct RecordingBadge: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) { status }
             if !indicator.draft.isEmpty {
-                Text(indicator.draft).lineLimit(2).truncationMode(.head).frame(maxWidth: 560, alignment: .leading)
+                Text(indicator.draft).lineLimit(2).truncationMode(.head)
+                    .fixedSize(horizontal: false, vertical: true).frame(width: 560, alignment: .leading)
                     .foregroundStyle(Color.theme(indicator.state == .recording ? \.text : \.muted))
             }
         }
