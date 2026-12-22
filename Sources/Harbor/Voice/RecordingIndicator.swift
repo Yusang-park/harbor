@@ -12,10 +12,13 @@ final class RecordingIndicator: ObservableObject {
     private static let topMargin: CGFloat = 12
 
     @Published private(set) var state = State.recording
+    /// What was said so far, written down while speaking goes on.
+    @Published var draft = "" { didSet { if panel.isVisible { fit() } } }
     var endKeys: () -> String? = { nil }
     private lazy var panel = makePanel()
 
     func started() {
+        draft = ""
         Self.play(Self.startSound)
         show(.recording)
     }
@@ -41,13 +44,17 @@ final class RecordingIndicator: ObservableObject {
 
     private func show(_ state: State) {
         self.state = state
+        fit()
+        panel.orderFrontRegardless()
+    }
+
+    private func fit() {
         let size = panel.contentView!.fittingSize
         panel.setContentSize(size)
         if let screen = NSScreen.main {
             let frame = screen.visibleFrame
             panel.setFrameOrigin(NSPoint(x: frame.midX - size.width / 2, y: frame.maxY - size.height - Self.topMargin))
         }
-        panel.orderFrontRegardless()
     }
 
     private func makePanel() -> NSPanel {
@@ -68,7 +75,22 @@ private struct RecordingBadge: View {
     @ObservedObject var indicator: RecordingIndicator
 
     var body: some View {
-        HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) { status }
+            if !indicator.draft.isEmpty {
+                Text(indicator.draft).lineLimit(2).truncationMode(.head).frame(maxWidth: 560, alignment: .leading)
+                    .foregroundStyle(Color.theme(indicator.state == .recording ? \.text : \.muted))
+            }
+        }
+        .font(.mono(13))
+        .foregroundStyle(Color.theme(\.text))
+        .padding(.horizontal, 16).padding(.vertical, 9)
+        .background(Color.theme(\.popover))
+        .overlay(Rectangle().strokeBorder(Color.theme(indicator.state == .recording ? \.red : \.accent), lineWidth: 1))
+        .fixedSize()
+    }
+
+    @ViewBuilder private var status: some View {
             if indicator.state == .recording {
                 TimelineView(.periodic(from: .now, by: 0.5)) { context in
                     Circle().fill(Color.theme(\.red)).frame(width: 9, height: 9)
@@ -80,12 +102,5 @@ private struct RecordingBadge: View {
                 Spinner().foregroundStyle(Color.theme(\.accent))
                 Text(Labels.transcribing)
             }
-        }
-        .font(.mono(13))
-        .foregroundStyle(Color.theme(\.text))
-        .padding(.horizontal, 16).frame(height: 34)
-        .background(Color.theme(\.popover))
-        .overlay(Rectangle().strokeBorder(Color.theme(indicator.state == .recording ? \.red : \.accent), lineWidth: 1))
-        .fixedSize()
     }
 }

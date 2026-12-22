@@ -11,6 +11,11 @@ final class Dictation {
     private enum Phase { case idle, recording(Destination) }
 
     private static let submitDelay: TimeInterval = 0.08
+    /// While speaking, what was said so far is written down this often and shown in the badge.
+    private static let draftInterval: TimeInterval = 1
+    private static let draftShortest: Double = 0.8
+    private var draftTimer: Timer?
+    private var isDrafting = false
     private let store: WorkspaceStore
     private let settings: SettingsStore
     private let recorder = VoiceRecorder()
@@ -102,12 +107,39 @@ final class Dictation {
                 self.store.isTranscribing = false
                 self.indicator.started()
                 self.watchEscape()
+                self.startDrafts()
             }
         }
     }
 
+    /// The model writes about ten seconds of speech in half a second, so the whole recording so far is written again each time.
+    /// One draft at a time: a slow one is not queued behind another.
+    private func startDrafts() {
+        draftTimer = Timer.scheduledTimer(withTimeInterval: Self.draftInterval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.draft() }
+        }
+    }
+
+    private func draft() {
+        guard case .recording = phase, !isDrafting, let heard = try? recorder.soFar(shortest: Self.draftShortest) else { return }
+        isDrafting = true
+        helper.transcribe(heard.url) { [weak self] result in
+            try? FileManager.default.removeItem(at: heard.url)
+            guard let self else { return }
+            isDrafting = false
+            guard case .recording = phase, case .success(let text) = result else { return }
+            indicator.draft = text
+        }
+    }
+
+    private func stopDrafts() {
+        draftTimer?.invalidate()
+        draftTimer = nil
+    }
+
     private func finish(_ destination: Destination) {
         phase = .idle
+        stopDrafts()
         stopWatchingEscape()
         let recording: (url: URL, seconds: Double)?
         do { recording = try recorder.stop() } catch {
@@ -140,6 +172,7 @@ final class Dictation {
     private func cancel() {
         recorder.cancel()
         indicator.cancelled()
+        stopDrafts()
         phase = .idle
         stopWatchingEscape()
         store.voiceTargetID = nil
