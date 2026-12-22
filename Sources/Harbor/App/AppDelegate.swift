@@ -263,6 +263,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .newTodo: openQuickTodo()
         case .toggleLongTerm: toggleLongTerm()
         case .toggleSidebar: toggleSidebar()
+        case .showSimulator: showSimulator()
         }
         return true
     }
@@ -513,8 +514,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let draft = draft as? NewSessionDraft { item.images.forEach { draft.attachments.add(URL(filePath: $0)) } }
     }
 
+    /// The running iOS Simulator beside the session with the cursor, live and touchable. Pressed again, it closes.
+    private func showSimulator() {
+        let url = IOSSimulator.booted().first.map { PreviewItem.iOSSimulatorURL($0.udid) }
+        guard let url else {
+            let alert = NSAlert()
+            alert.messageText = Labels.noSimulator
+            alert.addButton(withTitle: Labels.close).keyEquivalent = "\u{1b}"
+            return alert.beginSheetModal(for: window) { [unowned self] _ in restoreFocus() }
+        }
+        let sessionID = peek?.view.slot.sessionID ?? store.focusedID
+        previewSessionID = app.preview == url ? nil : sessionID
+        app.preview = app.preview == url ? nil : url
+    }
+
     /// A clicked word that names a file opens beside the sessions. Clicking it again closes it.
     private func showFile(named word: String, from sessionID: String) {
+        // A web address opens as a page in the same place.
+        if let page = WebLink.url(word) {
+            previewSessionID = app.preview == page ? nil : sessionID
+            app.preview = app.preview == page ? nil : page
+            return
+        }
         guard let folder = store.sessions[sessionID]?.folder else { return }
         guard let found = FileLink.existing(word, folder: folder) else { return }
         let url = URL(filePath: found)

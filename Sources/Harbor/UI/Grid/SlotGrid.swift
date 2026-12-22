@@ -224,7 +224,9 @@ final class SlotGrid: NSView {
             self?.onTerminalFocus()
         }
         terminal.onWordClick = { [weak self] word in self?.onWordClick(id, word) }
-        terminal.namesFile = { [store] word in store.sessions[id].map { FileLink.existing(word, folder: $0.folder) != nil } == true }
+        terminal.namesFile = { [store] word in
+            WebLink.url(word) != nil || store.sessions[id].map { FileLink.existing(word, folder: $0.folder) != nil } == true
+        }
         terminal.pathToCopy = { [store] text in
             if CutText.isCut(text) { return store.sessions[id]?.conversation.flatMap { Transcript.complete(text, in: $0) } }
             return FileLink.absolutePath(text)

@@ -187,6 +187,10 @@ enum Labels {
     static var everyDay: String { pick("매일", "Every day") }
     static var repeats: String { pick("일정", "Runs") }
     static var repeating: String { pick("반복", "Repeating") }
+    static var openInBrowser: String { pick("브라우저에서 열기", "Open in browser") }
+    static var iOSSimulator: String { pick("iOS 시뮬레이터", "iOS Simulator") }
+    static var noSimulator: String { pick("실행 중인 iOS 시뮬레이터가 없습니다. Xcode나 시뮬레이터 앱에서 기기를 먼저 켜세요.", "No iOS Simulator is running. Start a device in Xcode or the Simulator app first.") }
+    static var showSimulator: String { pick("iOS 시뮬레이터 보기", "Show iOS Simulator") }
     static var copied: String { pick("경로를 복사했습니다", "Path copied") }
     static var once: String { pick("한 번", "Once") }
     static var onceHint: String { pick("12/24, 내일", "12/24, tomorrow") }

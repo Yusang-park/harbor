@@ -104,6 +104,13 @@ final class UsageAndScheduleTests: XCTestCase {
         XCTAssertTrue(LiveTyping.edit(from: "abc", to: "") == (3, ""))
     }
 
+    func testWebLinks() {
+        XCTAssertEqual(WebLink.url("localhost:3000")?.absoluteString, "http://localhost:3000")
+        XCTAssertEqual(WebLink.url("(https://fromband.com/a).")?.absoluteString, "https://fromband.com/a")
+        XCTAssertNil(WebLink.url("src/app.ts"))
+        XCTAssertNil(WebLink.url("http://"))
+    }
+
     func testAProgramIsNoFileLink() throws {
         XCTAssertNil(FileLink.existing("/bin/ls", folder: "/"))
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

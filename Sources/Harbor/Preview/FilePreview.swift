@@ -1,13 +1,24 @@
 import AppKit
 import Quartz
+import WebKit
 import SwiftUI
 
-/// A file shown beside the sessions: images, PDFs, text and anything else Quick Look can show.
+/// Shown beside the sessions: a file (images, PDFs, text and anything else Quick Look can show),
+/// a web page, or a simulator's screen.
 @MainActor
 final class FilePreview: NSView {
     static let headerHeight: CGFloat = 37
     private let header: NSHostingView<FilePreviewHeader>
     private let preview = QLPreviewView(frame: .zero, style: .normal)!
+    /// A web page or a simulator's screen, in place of the file view.
+    private var other: NSView? {
+        didSet {
+            if oldValue !== other { oldValue?.removeFromSuperview() }
+            if let other, other.superview !== self { addSubview(other, positioned: .below, relativeTo: header) }
+            preview.isHidden = other != nil
+            needsLayout = true
+        }
+    }
     private let app: AppState
 
     init(app: AppState) {
@@ -27,14 +38,33 @@ final class FilePreview: NSView {
 
     override var isFlipped: Bool { true }
 
-    func show(_ url: URL?) { preview.previewItem = url as NSURL? }
+    func show(_ url: URL?) {
+        switch url.map(PreviewItem.init) {
+        case .file(let file):
+            other = nil
+            preview.previewItem = file as NSURL
+        case .web(let page):
+            preview.previewItem = nil
+            let web = other as? WKWebView ?? WKWebView()
+            if web.url != page { web.load(URLRequest(url: page)) }
+            other = web
+        case .iOSSimulator(let udid):
+            preview.previewItem = nil
+            if (other as? DeviceScreenView)?.udid != udid { other = IOSSimulator(udid: udid).map(DeviceScreenView.init) }
+        case nil:
+            preview.previewItem = nil
+            other = nil
+        }
+    }
+
+    /// The simulator's screen or the web page takes the keys, so typing goes to it.
+    func takeKeys() { window?.makeFirstResponder(other ?? self) }
 
     /// A click on the file gives it the keys, so Esc or ⌘W closes the file alone.
     var hasKeys: Bool { (window?.firstResponder as? NSView)?.isDescendant(of: self) == true }
 
     override var acceptsFirstResponder: Bool { true }
 
-    func takeKeys() { window?.makeFirstResponder(self) }
     private var responder: NSKeyValueObservation?
 
     /// Any click inside the file, on its header or on the picture, gives it the keys.
@@ -79,6 +109,7 @@ final class FilePreview: NSView {
         header.frame = NSRect(x: 0, y: 0, width: bounds.width, height: Self.headerHeight)
         outline.frame = bounds
         preview.frame = NSRect(x: 0, y: Self.headerHeight, width: bounds.width, height: bounds.height - Self.headerHeight)
+        other?.frame = preview.frame
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -90,13 +121,27 @@ final class FilePreview: NSView {
 struct FilePreviewHeader: View {
     @ObservedObject var app: AppState
 
+    private var title: String {
+        switch app.preview.map(PreviewItem.init) {
+        case .file(let url): url.lastPathComponent
+        case .web(let url): url.absoluteString
+        case .iOSSimulator(let udid): IOSSimulator.booted().first { $0.udid == udid }?.name ?? Labels.iOSSimulator
+        case nil: ""
+        }
+    }
+
     var body: some View {
         HStack(spacing: 16) {
-            Text(app.preview?.lastPathComponent ?? "").lineLimit(1).truncationMode(.middle)
+            Text(title).lineLimit(1).truncationMode(.middle)
             Spacer()
-            if let url = app.preview {
+            switch app.preview.map(PreviewItem.init) {
+            case .file(let url):
                 Button(Labels.openInFinder) { NSWorkspace.shared.activateFileViewerSelecting([url]) }.buttonStyle(.plain)
                     .foregroundStyle(Color.theme(\.muted)).padding(.horizontal, 6).padding(.vertical, 4).hoverable()
+            case .web(let url):
+                Button(Labels.openInBrowser) { NSWorkspace.shared.open(url) }.buttonStyle(.plain)
+                    .foregroundStyle(Color.theme(\.muted)).padding(.horizontal, 6).padding(.vertical, 4).hoverable()
+            case .iOSSimulator, nil: EmptyView()
             }
             Button { app.preview = nil } label: { Image(systemName: "xmark").frame(width: 24, height: 24).contentShape(Rectangle()) }
                 .buttonStyle(.plain).foregroundStyle(Color.theme(\.muted)).hoverable()
