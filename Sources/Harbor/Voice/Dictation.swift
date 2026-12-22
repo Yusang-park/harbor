@@ -15,6 +15,7 @@ final class Dictation {
     private let settings: SettingsStore
     private let recorder = VoiceRecorder()
     let helper = VoiceHelper()
+    private let indicator = RecordingIndicator()
     private var phase = Phase.idle
     /// The text field of an open window, if one has the cursor.
     var fieldTarget: () -> NSTextView? = { nil }
@@ -28,6 +29,7 @@ final class Dictation {
         self.models = models
         self.store = store
         self.settings = settings
+        indicator.endKeys = { [settings] in settings.shortcuts[.dictate]?.label }
     }
 
     func start() {
@@ -98,6 +100,7 @@ final class Dictation {
                     self.store.voiceTargetID = session
                 }
                 self.store.isTranscribing = false
+                self.indicator.started()
                 self.watchEscape()
             }
         }
@@ -107,14 +110,22 @@ final class Dictation {
         phase = .idle
         stopWatchingEscape()
         let recording: (url: URL, seconds: Double)?
-        do { recording = try recorder.stop() } catch { return report(error) }
-        guard let recording, recording.seconds > 0.3 else { return store.voiceTargetID = nil }
+        do { recording = try recorder.stop() } catch {
+            indicator.cancelled()
+            return report(error)
+        }
+        guard let recording, recording.seconds > 0.3 else {
+            indicator.cancelled()
+            return store.voiceTargetID = nil
+        }
+        indicator.ended()
         store.isTranscribing = true
         helper.transcribe(recording.url) { [weak self] result in
             try? FileManager.default.removeItem(at: recording.url)
             guard let self else { return }
             if case .pane(let sessionID, _) = destination, self.store.voiceTargetID == sessionID { self.store.voiceTargetID = nil }
             self.store.isTranscribing = false
+            self.indicator.hide()
             switch result {
             case .failure(let error): self.report(error)
             case .success(let text):
@@ -128,6 +139,7 @@ final class Dictation {
 
     private func cancel() {
         recorder.cancel()
+        indicator.cancelled()
         phase = .idle
         stopWatchingEscape()
         store.voiceTargetID = nil

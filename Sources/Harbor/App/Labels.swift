@@ -92,6 +92,8 @@ enum Labels {
     static var fontSize: String { pick("글자 크기", "Font size") }
     static var sessionLimit: String { pick("한 탭에 모을 세션 수", "Sessions a tab collects") }
     static var moveToTab: String { pick("탭으로 이동", "Move to tab") }
+    static var recording: String { pick("녹음 중", "Recording") }
+    static var recordingEnd: String { pick("끝내기", "to stop") }
     static var voice: String { pick("음성 입력", "Dictation") }
     static var dictate: String { pick("말하기 시작 / 끝", "Start / stop speaking") }
     static var submitsDictation: String { pick("받아 적은 뒤 Enter", "Press Enter after dictation") }
