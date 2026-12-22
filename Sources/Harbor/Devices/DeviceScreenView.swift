@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 /// A phone's screen inside Harbor, an iOS Simulator's or an Android emulator's: each new frame is drawn
 /// fitted to the view, and clicks, drags and keys go to the device as touches and key presses.
@@ -7,6 +8,8 @@ final class DeviceScreenView: NSView {
     private let simulator: Device
     var deviceID: String { simulator.id }
     private var size: CGSize?
+    /// Said until the first frame comes: an emulator that was off takes a while to start.
+    private let waiting = NSHostingView(rootView: DeviceMessage(text: Labels.deviceStarting))
     private let picture = CALayer()
 
     init(device simulator: Device) {
@@ -17,6 +20,8 @@ final class DeviceScreenView: NSView {
         picture.contentsGravity = .resizeAspect
         picture.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull()]
         layer!.addSublayer(picture)
+        waiting.autoresizingMask = [.width, .height]
+        addSubview(waiting)
         simulator.onFrame = { [weak self] in self?.redraw() }
         redraw()
     }
@@ -37,6 +42,7 @@ final class DeviceScreenView: NSView {
             guard let picture = simulator.picture() else { return }
             let size = CGSize(width: picture.width, height: picture.height)
             self.picture.contents = picture
+            waiting.isHidden = true
             if size != self.size {
                 self.size = size
                 needsLayout = true
@@ -49,6 +55,7 @@ final class DeviceScreenView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         picture.frame = screenRect
+        waiting.frame = bounds
         CATransaction.commit()
     }
 

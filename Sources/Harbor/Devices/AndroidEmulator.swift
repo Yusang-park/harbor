@@ -53,33 +53,76 @@ final class AndroidEmulator: Device {
         }, uniquingKeysWith: { first, _ in first })
     }
 
+    /// Why an emulator cannot be shown, for the pane to say instead of staying blank.
+    enum Failure: Error { case noControl, noBridge, notStarted }
+
+    /// Whether the emulator runs now, started by anyone: its process names it on its command line.
+    static func isRunning(_ avd: String) -> Bool {
+        let list = Process()
+        list.executableURL = URL(filePath: "/bin/ps")
+        list.arguments = ["-axo", "command="]
+        let output = Pipe()
+        list.standardOutput = output
+        guard (try? list.run()) != nil else { return false }
+        let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        list.waitUntilExit()
+        return text.split(separator: "\n").contains { $0.contains("qemu-system") && $0.contains("-avd \(avd)") }
+    }
+
     /// Starts the emulator without a window when it is off, and returns the port its control service listens on.
-    private static func port(for avd: String) -> Int? {
+    /// One already running without that service (started elsewhere without -grpc) cannot be shown: nil, and nothing is started.
+    private static func port(for avd: String) throws -> Int {
         if let port = runningPorts()[avd] { return port }
+        if isRunning(avd) { throw Failure.noControl }
         let taken = Set(runningPorts().values)
-        guard let port = (8554..<8654).first(where: { !taken.contains($0) }) else { return nil }
+        guard let port = (8554..<8654).first(where: { !taken.contains($0) }) else { throw Failure.notStarted }
         let emulator = Process()
         emulator.executableURL = sdk.appending(path: "emulator/emulator")
         emulator.arguments = ["-avd", avd, "-no-window", "-grpc", String(port), "-no-audio", "-no-boot-anim"]
         emulator.standardOutput = FileHandle.nullDevice
         emulator.standardError = FileHandle.nullDevice
-        guard (try? emulator.run()) != nil else { return nil }
+        guard (try? emulator.run()) != nil else { throw Failure.notStarted }
         return port
     }
 
-    init?(avd: String) {
+    /// Turns the emulator off, as closing its window would, whoever started it: adb names each running emulator's AVD.
+    nonisolated static func shutDown(_ avd: String) {
+        let serials = adb(["devices"]).split(separator: "\n").compactMap { line in
+            line.hasPrefix("emulator-") ? line.split(separator: "\t").first.map(String.init) : nil
+        }
+        for serial in serials where adb(["-s", serial, "emu", "avd", "name"]).split(separator: "\n").first?
+            .trimmingCharacters(in: .whitespacesAndNewlines) == avd {
+            _ = adb(["-s", serial, "emu", "kill"])
+        }
+    }
+
+    private nonisolated static func adb(_ arguments: [String]) -> String {
+        let adb = Process()
+        adb.executableURL = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Android/sdk/platform-tools/adb")
+        adb.arguments = arguments
+        let output = Pipe()
+        adb.standardOutput = output
+        adb.standardError = FileHandle.nullDevice
+        guard (try? adb.run()) != nil else { return "" }
+        let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        adb.waitUntilExit()
+        return text
+    }
+
+    init(avd: String) throws {
         let python = Self.support.appending(path: ".venv/bin/python")
-        guard FileManager.default.isExecutableFile(atPath: python.path), let port = Self.port(for: avd) else { return nil }
+        guard FileManager.default.isExecutableFile(atPath: python.path) else { throw Failure.noBridge }
+        let port = try Self.port(for: avd)
         self.avd = avd
         let script = Self.support.appending(path: "emulator_bridge.py"), file = Self.support.appending(path: "\(avd).frames")
         try? FileManager.default.createDirectory(at: Self.support, withIntermediateDirectories: true)
         try? AndroidBridge.script.write(to: script, atomically: true, encoding: .utf8)
-        guard FileManager.default.createFile(atPath: file.path, contents: nil) else { return nil }
+        guard FileManager.default.createFile(atPath: file.path, contents: nil) else { throw Failure.notStarted }
         let handle = open(file.path, O_RDWR)
-        guard handle >= 0, ftruncate(handle, off_t(Self.slotSize * 2)) == 0 else { return nil }
+        guard handle >= 0, ftruncate(handle, off_t(Self.slotSize * 2)) == 0 else { throw Failure.notStarted }
         let mapped = mmap(nil, Self.slotSize * 2, PROT_READ, MAP_SHARED, handle, 0)
         close(handle)
-        guard let mapped, mapped != MAP_FAILED else { return nil }
+        guard let mapped, mapped != MAP_FAILED else { throw Failure.notStarted }
         frames = mapped
 
         bridge.executableURL = python
@@ -93,7 +136,7 @@ final class AndroidEmulator: Device {
             let data = handle.availableData
             DispatchQueue.main.async { self?.read(data) }
         }
-        guard (try? bridge.run()) != nil else { return nil }
+        guard (try? bridge.run()) != nil else { throw Failure.notStarted }
     }
 
     /// The bridge's lines: the size and slot of each new frame.

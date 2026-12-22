@@ -145,6 +145,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 preview.reload()
                 return true
             }
+            if shortcut == Shortcut(51, .command), let shown = app.preview, PreviewItem(shown).isDevice {
+                turnOffDevice()
+                return true
+            }
             if shortcut == Shortcut(31, .command), let shown = app.preview {
                 switch PreviewItem(shown) {
                 case .file(let url): NSWorkspace.shared.activateFileViewerSelecting([url])
@@ -165,6 +169,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         center.edge.onSettle = { [unowned self] in resizeSidebar(to: $0, keeps: true) }
         zone.onPastRight = { [unowned self] in if app.preview != nil { preview.takeKeys() } }
         zone.onPastLeft = { [unowned self] in openSidebar(app.sidebar ?? lastSidebar) }
+        NotificationCenter.default.addObserver(forName: .turnOffDevice, object: nil, queue: .main) { [unowned self] _ in
+            MainActor.assumeIsolated { turnOffDevice() }
+        }
         zone.onOpenAutomations = { [unowned self] in openSidebar(.automations) }
         zone.onRenameTab = { [unowned self] in if store.tabs.indices.contains($0) { renameTab(store.tabs[$0]) } }
         zone.onCloseTab = { [unowned self] in if store.tabs.indices.contains($0) { closeTab(store.tabs[$0]) } }
@@ -414,6 +421,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 MainActor.assumeIsolated { app.isFullScreen = false }
             },
         ]
+    }
+
+    /// Turns the shown phone off and closes the pane: an iOS Simulator shuts down, an Android emulator saves and quits.
+    private func turnOffDevice() {
+        guard let shown = app.preview else { return }
+        switch PreviewItem(shown) {
+        case .iOSSimulator(let udid):
+            let simctl = Process()
+            simctl.executableURL = URL(filePath: "/usr/bin/xcrun")
+            simctl.arguments = ["simctl", "shutdown", udid]
+            try? simctl.run()
+        case .android(let avd):
+            DispatchQueue.global().async { AndroidEmulator.shutDown(avd) }
+        case .file, .web: return
+        }
+        app.preview = nil
+        restoreFocus()
     }
 
     /// Moves the focused session to the tab beside its own; past the last tab it gets a new one.

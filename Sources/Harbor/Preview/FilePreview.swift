@@ -55,10 +55,15 @@ final class FilePreview: NSView {
             other = web
         case .iOSSimulator(let udid):
             preview.previewItem = nil
-            if (other as? DeviceScreenView)?.deviceID != udid { other = IOSSimulator(udid: udid).map { DeviceScreenView(device: $0) } }
+            guard (other as? DeviceScreenView)?.deviceID != udid else { break }
+            other = IOSSimulator(udid: udid).map { DeviceScreenView(device: $0) } ?? NSHostingView(rootView: DeviceMessage(text: Labels.simulatorNotShown))
         case .android(let avd):
             preview.previewItem = nil
-            if (other as? DeviceScreenView)?.deviceID != avd { other = AndroidEmulator(avd: avd).map { DeviceScreenView(device: $0) } }
+            guard (other as? DeviceScreenView)?.deviceID != avd else { break }
+            do { other = DeviceScreenView(device: try AndroidEmulator(avd: avd)) } catch {
+                let reason = error as? AndroidEmulator.Failure
+                other = NSHostingView(rootView: DeviceMessage(text: reason == .noControl ? Labels.emulatorNoControl : Labels.emulatorNotStarted))
+            }
         case nil:
             preview.previewItem = nil
             other = nil
@@ -132,6 +137,8 @@ final class FilePreview: NSView {
 extension Notification.Name {
     /// The header's reload button, heard by the pane that shows the page.
     static let reloadPage = Notification.Name("HarborReloadPage")
+    /// The header's button that turns the shown phone off, heard by the app.
+    static let turnOffDevice = Notification.Name("HarborTurnOffDevice")
 }
 
 struct FilePreviewHeader: View {
@@ -176,7 +183,10 @@ struct FilePreviewHeader: View {
                 .buttonStyle(.plain).foregroundStyle(Color.theme(\.muted)).padding(.horizontal, 6).padding(.vertical, 4).hoverable()
                 Button(Labels.openInBrowser + "  ⌘O") { NSWorkspace.shared.open(url) }.buttonStyle(.plain)
                     .foregroundStyle(Color.theme(\.muted)).padding(.horizontal, 6).padding(.vertical, 4).hoverable()
-            case .iOSSimulator, .android, nil: EmptyView()
+            case .iOSSimulator, .android:
+                Button(Labels.turnOffDevice + "  ⌘⌫") { NotificationCenter.default.post(name: .turnOffDevice, object: nil) }.buttonStyle(.plain)
+                    .foregroundStyle(Color.theme(\.muted)).padding(.horizontal, 6).padding(.vertical, 4).hoverable()
+            case nil: EmptyView()
             }
             Button { app.preview = nil } label: { Image(systemName: "xmark").frame(width: 24, height: 24).contentShape(Rectangle()) }
                 .help("Esc")
