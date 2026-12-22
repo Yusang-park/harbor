@@ -543,9 +543,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         grid.reload()
     }
 
-    /// The file stays open only while the session that opened it is on screen.
+    /// The file stays open only while the session that opened it is on screen, in the tab or in the waiting panel.
     private func closePreviewIfItsSessionLeft() {
-        guard let id = previewSessionID, !store.selectedTab.layout.sessions.contains(id) else { return }
+        guard let id = previewSessionID, !store.selectedTab.layout.sessions.contains(id), peek?.view.slot.sessionID != id else { return }
         app.preview = nil
         previewSessionID = nil
     }
