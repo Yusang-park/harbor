@@ -115,8 +115,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
                 if shortcut == settings.shortcuts[.closeSession] { closeOverlay(); return true }
             }
-            // Beside an open file the focus keys go between the file and its session only.
-            if let fileSplit, let action = settings.action(for: shortcut), [.focusLeft, .focusRight, .focusUp, .focusDown].contains(action) {
+            // Beside an open file, left and right go between the file and its session; up and down move on as anywhere else,
+            // to the waiting bar or the sessions above and below.
+            if let fileSplit, let action = settings.action(for: shortcut), [.focusLeft, .focusRight].contains(action) {
                 if action == .focusRight { preview.takeKeys() }
                 if action == .focusLeft { window.makeFirstResponder(fileSplit.slot.terminal) }
                 return true
