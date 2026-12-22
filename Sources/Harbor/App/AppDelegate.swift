@@ -115,6 +115,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
                 if shortcut == settings.shortcuts[.closeSession] { closeOverlay(); return true }
             }
+            // On a phone's screen ⌘⇧← and ⌘⇧→ go along the phone tabs, as on the sidebar's tabs; left of the first is the session.
+            if let shown = app.preview, PreviewItem(shown).isDevice, preview.hasKeys,
+               let action = settings.action(for: shortcut), [.focusLeft, .focusRight].contains(action) {
+                let devices = DeviceEntry.all().map(\.url)
+                let index = devices.firstIndex(of: shown) ?? 0
+                let next = index + (action == .focusRight ? 1 : -1)
+                guard devices.indices.contains(next) else {
+                    if next < 0 { if let peek { window.makeFirstResponder(peek.view.slot.terminal) } else { restoreFocus() } }
+                    return true
+                }
+                app.preview = devices[next]
+                DispatchQueue.main.async { [unowned self] in preview.takeKeys() }
+                return true
+            }
             // Beside an open file, left and right go between the file and its session; up and down move on as anywhere else,
             // to the waiting bar or the sessions above and below.
             if let fileSplit, let action = settings.action(for: shortcut), [.focusLeft, .focusRight].contains(action) {

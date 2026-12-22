@@ -148,8 +148,10 @@ struct FilePreviewHeader: View {
     var body: some View {
         HStack(spacing: 16) {
             if let shown = app.preview, PreviewItem(shown).isDevice {
-                // One tab for each phone: running iOS Simulators and every Android emulator. The open one is marked.
+                // One tab for each phone: running iOS Simulators and every Android emulator. The open one is marked;
+                // ⌘⇧← and ⌘⇧→ go along them while the screen has the keys.
                 HStack(spacing: 4) {
+                    Text("⌘⇧←→").foregroundStyle(Color.theme(\.dim)).padding(.trailing, 4)
                     ForEach(DeviceEntry.all()) { device in
                         Button { app.preview = device.url } label: {
                             Text(device.name).lineLimit(1).padding(.horizontal, 10).padding(.vertical, 4)
