@@ -12,6 +12,7 @@ final class TodoBoardModel: ObservableObject, SidebarList {
     let todos: TodoStore
     var onStart: (TodoItem) -> Void = { _ in }
     var onEdit: (TodoItem) -> Void = { _ in }
+    var onAutomate: (TodoItem) -> Void = { _ in }
     private var observer: AnyCancellable?
 
     init(todos: TodoStore) {
@@ -99,6 +100,14 @@ struct TodoQueue: View {
         .overlay { if isSelected && hasCursor { Rectangle().strokeBorder(Color.theme(\.accent), lineWidth: 1) } }
         .contentShape(Rectangle())
         .onTapGesture { model.open(item) }
+        .contextMenu {
+            Button(Labels.editTodo) { model.open(item) }
+            Button(Labels.startSession) { model.onStart(item) }
+            Button(item.state == .doing ? Labels.stopDoing : Labels.markDoing) { todos.toggleDoing(item.id) }
+            Button(Labels.toAutomation) { model.onAutomate(item) }
+            Divider()
+            Button(Labels.done) { todos.complete(item.id) }
+        }
         .hoverable()
     }
 }

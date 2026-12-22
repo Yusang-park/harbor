@@ -153,6 +153,7 @@ enum Labels {
     static var todoFields: String { pick("프로젝트 · 날짜", "project · day") }
     static var doing: String { pick("진행 중", "In progress") }
     static var markDoing: String { pick("진행 중 표시", "Mark in progress") }
+    static var stopDoing: String { pick("진행 중 해제", "Clear in progress") }
     static var toggleLongTerm: String { pick("장기로 보내기 / 빼기", "Move to long-term / back") }
     static var folder: String { pick("폴더", "Folder") }
     static var otherFolder: String { pick("다른 폴더…", "Other folder…") }

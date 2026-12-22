@@ -79,6 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         automationModel.onDelete = { [unowned self] in deleteAutomation($0) }
         longTermModel.onOpen = { [unowned self] in showPeek($0) }
         todoModel.onStart = { [unowned self] in startSession(for: $0) }
+        todoModel.onAutomate = { [unowned self] in automate($0) }
         // The open todo, clicked or entered again, closes.
         todoModel.onEdit = { [unowned self] item in
             if overlayIsDocked, overlayView != nil, (draft as? TodoDraft)?.original?.id == item.id { return closeOverlay() }

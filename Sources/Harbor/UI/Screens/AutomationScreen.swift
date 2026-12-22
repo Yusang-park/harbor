@@ -88,6 +88,13 @@ struct AutomationList: View {
         .overlay { if isSelected && hasCursor { Rectangle().strokeBorder(Color.theme(\.accent), lineWidth: 1) } }
         .contentShape(Rectangle())
         .onTapGesture { model.select(item.id) }
+        .contextMenu {
+            Button(Labels.openSession) { model.onOpenSession(item) }
+            Button(Labels.runNow) { store.run(item.id) }
+            Button(Labels.editAutomation) { model.onEdit(item) }
+            Divider()
+            Button(Labels.delete) { model.onDelete(item) }
+        }
         .hoverable()
     }
 }

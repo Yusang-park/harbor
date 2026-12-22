@@ -69,6 +69,10 @@ struct LongTermList: View {
             model.selectedID = id
             model.onOpen(id)
         }
+        .contextMenu {
+            Button(Labels.openSession) { model.onOpen(id) }
+            Button(Labels.sendBack) { model.store.toggleLongTerm(id) }
+        }
         .hoverable()
     }
 }

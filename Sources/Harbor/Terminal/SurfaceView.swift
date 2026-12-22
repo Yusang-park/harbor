@@ -16,6 +16,8 @@ final class SurfaceView: NSView {
     /// read whole from its record, or one whose file is gone.
     var pathToCopy: (String) -> String? = { _ in nil }
     var onCopied: (String) -> Void = { _ in }
+    /// The address of a link the program marked, while the pointer is on it.
+    var markedLink: String? { didSet { if markedLink != oldValue { (markedLink == nil ? NSCursor.iBeam : NSCursor.pointingHand).set() } } }
     /// The file name under the pointer, in this view's coordinates, or nil when there is none.
     var onLinkHover: ([NSRect]) -> Void = { _ in }
     /// The last word under the pointer and whether it names a file, so a file is looked up once per word.
@@ -348,6 +350,11 @@ final class SurfaceView: NSView {
         case .pressed where bringsHarborForward: break
         case .pressed(let start):
             clearSelection()
+            // A marked web link opens beside the session, whatever text it shows.
+            if let marked = markedLink, WebLink.url(marked) != nil {
+                leftButton = .up
+                return onWordClick(marked)
+            }
             // A click on a file opens it in Harbor and stops here: passed on, Claude Code would open its own viewer too.
             if let link = linkUnderMouse(), namesFile(link.text) {
                 leftButton = .up
@@ -495,7 +502,7 @@ final class SurfaceView: NSView {
     /// as they do when the underline is drawn.
     private func showLink(_ rects: [NSRect]) {
         onLinkHover(rects)
-        let cursor: NSCursor = rects.isEmpty ? .iBeam : .pointingHand
+        let cursor: NSCursor = rects.isEmpty && markedLink == nil ? .iBeam : .pointingHand
         cursor.set()
         guard cursor != pointer else { return }
         pointer = cursor
