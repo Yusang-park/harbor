@@ -51,6 +51,7 @@ final class FilePreview: NSView {
         case .web(let page):
             preview.previewItem = nil
             let web = other as? WKWebView ?? WKWebView()
+            web.navigationDelegate = self
             if web.url != page { web.load(URLRequest(url: page)) }
             other = web
         case .iOSSimulator(let udid):
@@ -131,6 +132,21 @@ final class FilePreview: NSView {
     override func draw(_ dirtyRect: NSRect) {
         Theme.current.line.setFill()
         NSRect(x: 0, y: 0, width: 1, height: bounds.height).fill()
+    }
+}
+
+extension FilePreview: WKNavigationDelegate {
+    /// WebKit's number for the wheel button.
+    private static let wheelButton = 4
+
+    /// The wheel button on a link in the page opens it in the browser, as it does in a session. A link that asks for
+    /// a window of its own opens in this pane, which has no other.
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
+        guard action.navigationType == .linkActivated, let url = action.request.url, case .web = PreviewItem(url),
+              action.buttonNumber == Self.wheelButton || action.targetFrame == nil else { return decisionHandler(.allow) }
+        decisionHandler(.cancel)
+        if action.buttonNumber == Self.wheelButton { NSWorkspace.shared.open(url) } else { webView.load(action.request) }
     }
 }
 

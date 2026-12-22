@@ -16,4 +16,9 @@ public enum WebLink {
         guard text.range(of: domain, options: [.regularExpression, .caseInsensitive]) != nil else { return nil }
         return URL(string: "https://" + text)
     }
+
+    /// The page a word in a session names, unless it names a file in the session's folder.
+    public static func page(_ word: String, folder: String) -> URL? {
+        url(word).flatMap { FileLink.existing(word, folder: folder) == nil ? $0 : nil }
+    }
 }

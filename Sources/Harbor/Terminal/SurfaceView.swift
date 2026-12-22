@@ -12,6 +12,8 @@ final class SurfaceView: NSView {
     var onWordClick: (String) -> Void = { _ in }
     /// Whether a word names a file, so it is underlined under the pointer.
     var namesFile: (String) -> Bool = { _ in false }
+    /// The web page a word names, which the wheel button opens in the browser.
+    var webPage: (String) -> URL? = { _ in nil }
     /// The path a click copies, for a path that opens no file: one the agent cut short with "…",
     /// read whole from its record, or one whose file is gone.
     var pathToCopy: (String) -> String? = { _ in nil }
@@ -351,7 +353,7 @@ final class SurfaceView: NSView {
         case .pressed(let start):
             clearSelection()
             // A marked web link opens beside the session, whatever text it shows.
-            if let marked = markedLink, WebLink.url(marked) != nil {
+            if let marked = markedAddress(under: event), WebLink.url(marked) != nil {
                 leftButton = .up
                 return onWordClick(marked)
             }
@@ -477,8 +479,50 @@ final class SurfaceView: NSView {
 
     override func rightMouseDown(with event: NSEvent) { button(event, GHOSTTY_MOUSE_PRESS, GHOSTTY_MOUSE_RIGHT) }
     override func rightMouseUp(with event: NSEvent) { button(event, GHOSTTY_MOUSE_RELEASE, GHOSTTY_MOUSE_RIGHT) }
-    override func otherMouseDown(with event: NSEvent) { button(event, GHOSTTY_MOUSE_PRESS, GHOSTTY_MOUSE_MIDDLE) }
-    override func otherMouseUp(with event: NSEvent) { button(event, GHOSTTY_MOUSE_RELEASE, GHOSTTY_MOUSE_MIDDLE) }
+
+    /// The page the wheel button went down on, until it comes up.
+    private var pressedPage: URL?
+
+    /// The wheel button opens a web link in the browser at once, not beside the session. The click stops here:
+    /// passed on, tmux would paste at a shell. Anywhere else the program gets it.
+    override func otherMouseDown(with event: NSEvent) {
+        pressedPage = event.buttonNumber == 2 ? page(under: event) : nil
+        if pressedPage == nil { button(event, GHOSTTY_MOUSE_PRESS, GHOSTTY_MOUSE_MIDDLE) }
+    }
+
+    override func otherMouseUp(with event: NSEvent) {
+        guard let page = pressedPage else { return button(event, GHOSTTY_MOUSE_RELEASE, GHOSTTY_MOUSE_MIDDLE) }
+        pressedPage = nil
+        // Moved off the link before letting go, it opens nothing, as in a browser.
+        if self.page(under: event) == page { NSWorkspace.shared.open(page) }
+    }
+
+    /// The page of a link the program marked, or of a web address in the text.
+    private func page(under event: NSEvent) -> URL? {
+        if let marked = markedAddress(under: event) { return WebLink.url(marked) }
+        return linkUnderMouse().flatMap { webPage($0.text) }
+    }
+
+    /// The address of a link the program marked, when the text it shows does not say it.
+    private func markedAddress(under event: NSEvent) -> String? {
+        guard let link = askForLink(at: event) else { return nil }
+        // Ghostty also finds plain addresses, but only up to the end of their line; the text is read whole.
+        return linkUnderMouse()?.text.contains(link) == true ? nil : link
+    }
+
+    /// The link Ghostty knows at the pointer. It tells one only while ⌘ is held, with ⇧ in a program that reads the mouse,
+    /// so it is asked as if they were. Going off the terminal first makes it look again at a cell it has looked at,
+    /// and going off after makes it let go of the link.
+    private func askForLink(at event: NSEvent) -> String? {
+        guard let surface else { return nil }
+        ghostty_surface_mouse_pos(surface, -1, -1, GHOSTTY_MODS_NONE)
+        position(event, adding: [.command, .shift])
+        let link = markedLink
+        ghostty_surface_mouse_pos(surface, -1, -1, GHOSTTY_MODS_NONE)
+        position(event)
+        return link
+    }
+
     override func mouseMoved(with event: NSEvent) {
         // The file preview may lie over this terminal; the pointer over it is not the terminal's.
         let point = window?.contentView.map { $0.convert(event.locationInWindow, from: nil) }

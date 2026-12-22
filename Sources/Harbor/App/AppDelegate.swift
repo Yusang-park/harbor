@@ -597,13 +597,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// A clicked word that names a file opens beside the sessions. Clicking it again closes it.
     private func showFile(named word: String, from sessionID: String) {
+        guard let folder = store.sessions[sessionID]?.folder else { return }
         // A web address opens as a page in the same place, unless the word names a file here.
-        if let page = WebLink.url(word), store.sessions[sessionID].map({ FileLink.existing(word, folder: $0.folder) == nil }) != false {
+        if let page = WebLink.page(word, folder: folder) {
             previewSessionID = app.preview == page ? nil : sessionID
             app.preview = app.preview == page ? nil : page
             return
         }
-        guard let folder = store.sessions[sessionID]?.folder else { return }
         guard let found = FileLink.existing(word, folder: folder) else { return }
         let url = URL(filePath: found)
         // A web page opens in its own browser window, where it can run.
