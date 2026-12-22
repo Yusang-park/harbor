@@ -17,7 +17,7 @@ final class SurfaceView: NSView {
     var pathToCopy: (String) -> String? = { _ in nil }
     var onCopied: (String) -> Void = { _ in }
     /// The address of a link the program marked, while the pointer is on it.
-    var markedLink: String? { didSet { if markedLink != oldValue { (markedLink == nil ? NSCursor.iBeam : NSCursor.pointingHand).set() } } }
+    var markedLink: String? { didSet { if markedLink != oldValue, markedLink != nil { NSCursor.pointingHand.set() } } }
     /// The file name under the pointer, in this view's coordinates, or nil when there is none.
     var onLinkHover: ([NSRect]) -> Void = { _ in }
     /// The last word under the pointer and whether it names a file, so a file is looked up once per word.
@@ -482,12 +482,20 @@ final class SurfaceView: NSView {
     override func mouseMoved(with event: NSEvent) {
         // The file preview may lie over this terminal; the pointer over it is not the terminal's.
         let point = window?.contentView.map { $0.convert(event.locationInWindow, from: nil) }
-        guard let point, window?.contentView?.hitTest(point)?.isDescendant(of: self) == true else { return showLink([]) }
+        // The pointer over it is not the terminal's: the underline goes, and the cursor is left to the view it is over.
+        guard let point, window?.contentView?.hitTest(point)?.isDescendant(of: self) == true else { return leaveLink() }
         position(event)
         showLinkUnderMouse()
     }
 
-    override func mouseExited(with event: NSEvent) { onLinkHover([]) }
+    override func mouseExited(with event: NSEvent) { leaveLink() }
+
+    private func leaveLink() {
+        onLinkHover([])
+        guard !linkRects.isEmpty else { return }
+        linkRects = []
+        window?.invalidateCursorRects(for: self)
+    }
 
     private func showLinkUnderMouse() {
         guard let link = linkUnderMouse() else { return showLink([]) }

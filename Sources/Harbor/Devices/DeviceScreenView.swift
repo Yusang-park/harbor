@@ -54,10 +54,12 @@ final class DeviceScreenView: NSView {
 
     /// Where the screen sits in the view, kept to its own shape.
     private var screenRect: NSRect {
+        // The screen keeps a little room above and below, so it does not touch the pane's edges.
+        let bounds = bounds.insetBy(dx: 0, dy: 24)
         guard let size, size.width > 0, size.height > 0 else { return bounds }
         let scale = min(bounds.width / size.width, bounds.height / size.height)
         let fitted = CGSize(width: size.width * scale, height: size.height * scale)
-        return NSRect(x: (bounds.width - fitted.width) / 2, y: (bounds.height - fitted.height) / 2, width: fitted.width, height: fitted.height).integral
+        return NSRect(x: bounds.minX + (bounds.width - fitted.width) / 2, y: bounds.minY + (bounds.height - fitted.height) / 2, width: fitted.width, height: fitted.height).integral
     }
 
     private func share(of event: NSEvent) -> CGPoint? {
