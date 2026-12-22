@@ -21,7 +21,10 @@ final class PeekView: NSView, KeyOverlay {
     var side: NSView? {
         didSet {
             if let oldValue, oldValue !== side, oldValue.superview === panel { oldValue.removeFromSuperview() }
-            if let side { panel.addSubview(side) }
+            if let side {
+                panel.addSubview(side)
+                side.isHidden = false
+            }
             needsLayout = true
         }
     }
