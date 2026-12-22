@@ -1,4 +1,5 @@
 import Foundation
+import UniformTypeIdentifiers
 
 /// Turns a word clicked in a terminal into the file path it may name.
 public enum FileLink {
@@ -24,12 +25,26 @@ public enum FileLink {
         }
     }
 
-    /// The file a word names, if it exists. A folder is no file.
+    /// The file a word names, if it exists and there is something to see in it. A folder is no file,
+    /// and neither is a program or other binary, such as /bin/ls.
     public static func existing(_ word: String, folder: String) -> String? {
         candidates(word, folder: folder).first {
             var isFolder: ObjCBool = false
-            return FileManager.default.fileExists(atPath: $0, isDirectory: &isFolder) && !isFolder.boolValue
+            return FileManager.default.fileExists(atPath: $0, isDirectory: &isFolder) && !isFolder.boolValue && isViewable($0)
         }
+    }
+
+    private static let viewableTypes: [UTType] = [.image, .pdf, .movie, .audio, .text]
+
+    /// A picture, a document or text. A file of no known type counts when its start reads as text.
+    static func isViewable(_ path: String) -> Bool {
+        let type = UTType(filenameExtension: (path as NSString).pathExtension)
+        if let type, viewableTypes.contains(where: type.conforms) { return true }
+        if let type, type.conforms(to: .executable) || type.conforms(to: .archive) || type.conforms(to: .diskImage) { return false }
+        guard let handle = FileHandle(forReadingAtPath: path) else { return false }
+        defer { try? handle.close() }
+        let start = (try? handle.read(upToCount: 4096)) ?? Data()
+        return !start.contains(0) && String(data: start, encoding: .utf8) != nil
     }
 
     static func looksLikePath(_ text: String) -> Bool {

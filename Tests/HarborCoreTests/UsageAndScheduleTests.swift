@@ -82,6 +82,17 @@ final class UsageAndScheduleTests: XCTestCase {
         XCTAssertEqual(FileLink.candidates("https://a.com/b", folder: "/repo"), [])
         XCTAssertEqual(FileLink.candidates("hello", folder: "/repo"), [])
     }
+
+    func testAProgramIsNoFileLink() throws {
+        XCTAssertNil(FileLink.existing("/bin/ls", folder: "/"))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data("plain notes".utf8).write(to: folder.appendingPathComponent("NOTES"))
+        XCTAssertNotNil(FileLink.existing(folder.appendingPathComponent("NOTES").path, folder: "/"))
+        try Data("a.md".utf8).write(to: folder.appendingPathComponent("a.md"))
+        XCTAssertNotNil(FileLink.existing("a.md", folder: folder.path))
+    }
 }
 
 final class DueDateTests: XCTestCase {
