@@ -5,6 +5,8 @@ struct SidebarTabItem: View {
     let tab: SidebarTab
     let count: Int
     let isSelected: Bool
+    /// The focus keys put the cursor on this tab.
+    let hasCursor: Bool
     let onSelect: () -> Void
 
     var body: some View {
@@ -17,6 +19,7 @@ struct SidebarTabItem: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(isSelected ? Color.theme(\.background) : .clear)
             .overlay(alignment: .bottom) { if isSelected { Color.theme(\.accent).frame(height: 2) } }
+            .overlay { if hasCursor { Rectangle().strokeBorder(Color.theme(\.accent), lineWidth: 1) } }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

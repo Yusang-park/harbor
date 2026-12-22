@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Selection and keys of the automation screen.
 @MainActor
-final class AutomationScreenModel: ObservableObject, KeyOverlay {
+final class AutomationScreenModel: ObservableObject, SidebarList {
     @Published var selectedID: String?
     let store: AutomationStore
     var onOpenSession: (Automation) -> Void = { _ in }
@@ -12,6 +12,7 @@ final class AutomationScreenModel: ObservableObject, KeyOverlay {
 
     init(store: AutomationStore) { self.store = store }
 
+    var isAtTop: Bool { selected.map { store.ordered.first?.id == $0.id } ?? true }
     var selected: Automation? { selectedID.flatMap(store.automation) ?? store.ordered.first }
 
     func select(_ id: String) {

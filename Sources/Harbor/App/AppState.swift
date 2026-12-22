@@ -23,6 +23,8 @@ final class AppState: ObservableObject {
     @Published var sidebar: SidebarTab?
     /// The keys go to the sidebar rather than the sessions.
     @Published var sidebarHasCursor = false
+    /// The sidebar's cursor is on its tab row rather than in the list.
+    @Published var sidebarOnTabs = false
     /// In full screen the window buttons are gone, so the top row starts at the left edge.
     @Published var isFullScreen = false
     /// A file shown beside the sessions.

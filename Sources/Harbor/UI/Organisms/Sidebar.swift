@@ -15,7 +15,8 @@ struct Sidebar: View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 ForEach(SidebarTab.allCases, id: \.self) { tab in
-                    SidebarTabItem(tab: tab, count: count(tab), isSelected: app.sidebar == tab) { onSelect(tab) }
+                    SidebarTabItem(tab: tab, count: count(tab), isSelected: app.sidebar == tab,
+                                   hasCursor: app.sidebar == tab && app.sidebarHasCursor && app.sidebarOnTabs) { onSelect(tab) }
                 }
             }
             .frame(height: 38)
@@ -32,12 +33,14 @@ struct Sidebar: View {
 
     @ViewBuilder private var content: some View {
         switch app.sidebar {
-        case .todo: TodoQueue(model: todoModel, todos: todos, hasCursor: app.sidebarHasCursor)
-        case .automations: AutomationList(model: automationModel, store: automations, hasCursor: app.sidebarHasCursor)
-        case .longTerm: LongTermList(model: longTermModel, store: store, hasCursor: app.sidebarHasCursor)
+        case .todo: TodoQueue(model: todoModel, todos: todos, hasCursor: listHasCursor)
+        case .automations: AutomationList(model: automationModel, store: automations, hasCursor: listHasCursor)
+        case .longTerm: LongTermList(model: longTermModel, store: store, hasCursor: listHasCursor)
         case nil: Color.clear
         }
     }
+
+    private var listHasCursor: Bool { app.sidebarHasCursor && !app.sidebarOnTabs }
 
     private func count(_ tab: SidebarTab) -> Int {
         switch tab {

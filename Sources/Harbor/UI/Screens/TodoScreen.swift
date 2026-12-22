@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The todo queue of the sidebar: one list in the order to work through, with its keys.
 @MainActor
-final class TodoBoardModel: ObservableObject, KeyOverlay {
+final class TodoBoardModel: ObservableObject, SidebarList {
     @Published var selectedID: String?
     /// Work in progress leads, then the nearest day; undated items keep the order they were added in.
     /// Sorted once per change of the list, not each time a row is drawn.
@@ -28,6 +28,7 @@ final class TodoBoardModel: ObservableObject, KeyOverlay {
             .map(\.item)
     }
 
+    var isAtTop: Bool { selected.map { item in queue.first?.id == item.id } ?? true }
     var selected: TodoItem? { selectedID.flatMap { id in queue.first { $0.id == id } } ?? queue.first }
 
     /// A click picks the item and opens it to change.

@@ -270,8 +270,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// On the sessions screen the focus keys also reach the tab row and the waiting bar.
     private func moveFocus(_ direction: TabLayout.Direction) {
         guard app.sidebarHasCursor else { return zone.move(direction) }
-        if direction == .right { return leaveSidebar() }
-        NSApp.currentEvent.map { sidebarKeys.move(direction, like: $0) }
+        guard let event = NSApp.currentEvent, sidebarKeys.move(direction, like: event) else { return leaveSidebar() }
     }
 
     // MARK: Overlays
@@ -321,6 +320,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// F1 to F3 open the sidebar on their tab; pressed again there, they close it.
     private func pressSidebarKey(_ tab: SidebarTab) {
+        app.sidebarOnTabs = false
         if app.sidebar == tab, app.sidebarHasCursor { closeSidebar() } else { openSidebar(tab) }
     }
 
@@ -360,6 +360,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func releaseSidebarCursor() {
         app.sidebarHasCursor = false
+        app.sidebarOnTabs = false
         shortcuts.screen = zone
     }
 

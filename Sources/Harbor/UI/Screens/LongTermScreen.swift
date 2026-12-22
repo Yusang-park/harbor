@@ -2,13 +2,14 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class LongTermModel: ObservableObject, KeyOverlay {
+final class LongTermModel: ObservableObject, SidebarList {
     @Published var selectedID: String?
     let store: WorkspaceStore
     var onOpen: (String) -> Void = { _ in }
 
     init(store: WorkspaceStore) { self.store = store }
 
+    var isAtTop: Bool { selected.map { store.longTerm.first == $0 } ?? true }
     var selected: String? { selectedID.flatMap { store.longTerm.contains($0) ? $0 : nil } ?? store.longTerm.first }
 
     func handle(_ event: NSEvent) -> Bool {
