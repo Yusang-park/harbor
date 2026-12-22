@@ -50,6 +50,7 @@ final class Dictation {
         }, 1, &spec, nil, nil)
         registerHotKey()
         applyKeepsLoaded()
+        if AVCaptureDevice.authorizationStatus(for: .audio) == .authorized { recorder.warmUp() }
     }
 
     /// The shortcut works in every app, so speaking can end anywhere.
@@ -95,26 +96,35 @@ final class Dictation {
         guard field != nil || session != nil else { return NSSound.beep() }
         guard helper.isInstalled else { return report(VoiceError.notInstalled) }
         guard models.downloaded.contains(settings.voiceModel) else { return report(VoiceError.modelMissing) }
-        AVCaptureDevice.requestAccess(for: .audio) { granted in
-            DispatchQueue.main.async { [weak self] in
-                guard let self, case .idle = self.phase else { return }
-                guard granted else { return self.report(VoiceError.microphone) }
-                do { try self.recorder.start() } catch { return self.report(error) }
-                self.helper.start()
-                self.helper.stayLoaded()
-                if let field {
-                    self.phase = .recording(.field(field))
-                } else if let session {
-                    self.phase = .recording(.pane(sessionID: session, paneID: Tmux.activePane(session)))
-                    self.store.voiceTargetID = session
+        // Already allowed, recording starts on this key press, without a round trip for permission.
+        guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
+            AVCaptureDevice.requestAccess(for: .audio) { granted in
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, case .idle = self.phase else { return }
+                    guard granted else { return self.report(VoiceError.microphone) }
+                    self.record(field: field, session: session)
                 }
-                self.store.isTranscribing = false
-                self.typed = ""
-                self.indicator.started()
-                self.watchEscape()
-                self.startDrafts()
             }
+            return
         }
+        record(field: field, session: session)
+    }
+
+    private func record(field: NSTextView?, session: String?) {
+        do { try recorder.start() } catch { return report(error) }
+        indicator.started()
+        helper.start()
+        helper.stayLoaded()
+        if let field {
+            phase = .recording(.field(field))
+        } else if let session {
+            phase = .recording(.pane(sessionID: session, paneID: Tmux.activePane(session)))
+            store.voiceTargetID = session
+        }
+        store.isTranscribing = false
+        typed = ""
+        watchEscape()
+        startDrafts()
     }
 
     /// The model writes about ten seconds of speech in half a second, so the whole recording so far is written again each time.

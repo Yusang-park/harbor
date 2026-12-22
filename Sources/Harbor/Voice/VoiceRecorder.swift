@@ -7,6 +7,12 @@ final class VoiceRecorder {
     private let lock = NSLock()
     private var samples: [Float] = []
 
+    /// Reaching the microphone the first time takes a moment, so it is done once at launch. The microphone stays off.
+    func warmUp() {
+        _ = engine.inputNode.outputFormat(forBus: 0)
+        engine.prepare()
+    }
+
     func start() throws {
         samples = []
         let input = engine.inputNode
