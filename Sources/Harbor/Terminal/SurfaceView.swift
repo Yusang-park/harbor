@@ -353,7 +353,7 @@ final class SurfaceView: NSView {
         case .pressed(let start):
             clearSelection()
             // A marked web link opens beside the session, whatever text it shows.
-            if let marked = markedLink, WebLink.url(marked) != nil {
+            if let marked = markedAddress(under: event), WebLink.url(marked) != nil {
                 leftButton = .up
                 return onWordClick(marked)
             }
@@ -497,12 +497,17 @@ final class SurfaceView: NSView {
         if self.page(under: event) == page { NSWorkspace.shared.open(page) }
     }
 
-    /// The page of a link the program marked, whatever text it shows, or of a web address in the text.
+    /// The page of a link the program marked, or of a web address in the text.
     private func page(under event: NSEvent) -> URL? {
-        let marked = askForLink(at: event), text = linkUnderMouse()?.text
+        if let marked = markedAddress(under: event) { return WebLink.url(marked) }
+        return linkUnderMouse().flatMap { webPage($0.text) }
+    }
+
+    /// The address of a link the program marked, when the text it shows does not say it.
+    private func markedAddress(under event: NSEvent) -> String? {
+        guard let link = askForLink(at: event) else { return nil }
         // Ghostty also finds plain addresses, but only up to the end of their line; the text is read whole.
-        if let marked, text?.contains(marked) != true { return WebLink.url(marked) }
-        return text.flatMap(webPage)
+        return linkUnderMouse()?.text.contains(link) == true ? nil : link
     }
 
     /// The link Ghostty knows at the pointer. It tells one only while ⌘ is held, with ⇧ in a program that reads the mouse,

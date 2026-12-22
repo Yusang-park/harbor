@@ -139,13 +139,14 @@ extension FilePreview: WKNavigationDelegate {
     /// WebKit's number for the wheel button.
     private static let wheelButton = 4
 
-    /// The wheel button on a link in the page opens it in the browser, as it does in a session.
+    /// The wheel button on a link in the page opens it in the browser, as it does in a session. A link that asks for
+    /// a window of its own opens in this pane, which has no other.
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
-        guard action.navigationType == .linkActivated, action.buttonNumber == Self.wheelButton,
-              let url = action.request.url, case .web = PreviewItem(url) else { return decisionHandler(.allow) }
+        guard action.navigationType == .linkActivated, let url = action.request.url, case .web = PreviewItem(url),
+              action.buttonNumber == Self.wheelButton || action.targetFrame == nil else { return decisionHandler(.allow) }
         decisionHandler(.cancel)
-        NSWorkspace.shared.open(url)
+        if action.buttonNumber == Self.wheelButton { NSWorkspace.shared.open(url) } else { webView.load(action.request) }
     }
 }
 
