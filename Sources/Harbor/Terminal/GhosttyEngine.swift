@@ -128,7 +128,13 @@ final class GhosttyEngine {
             let link = action.action.open_url
             let text = String(decoding: UnsafeRawBufferPointer(start: link.url, count: Int(link.len)), as: UTF8.self)
             guard let url = URL(string: text), url.scheme != nil else { return false }
-            NSWorkspace.shared.open(url)
+            // A web page opens beside its session, as a file does; anything else goes to its own app.
+            if ["http", "https"].contains(url.scheme), let view = view(of: target) { view.onWordClick(url.absoluteString) } else { NSWorkspace.shared.open(url) }
+        case GHOSTTY_ACTION_MOUSE_OVER_LINK:
+            // A link the program marked (OSC 8), whose shown text may be no address at all.
+            let link = action.action.mouse_over_link
+            let text = link.url.map { String(decoding: UnsafeRawBufferPointer(start: $0, count: Int(link.len)), as: UTF8.self) } ?? ""
+            view(of: target)?.markedLink = text.isEmpty ? nil : text
         case GHOSTTY_ACTION_SHOW_CHILD_EXITED:
             // Close the slot at once instead of waiting for a key.
             guard let view = view(of: target) else { return false }

@@ -5,7 +5,7 @@ import SwiftUI
 /// Adding or changing an automation.
 @MainActor
 final class AutomationDraft: ObservableObject, KeyOverlay {
-    enum Field: CaseIterable { case name, group, folder, time, instruction }
+    enum Field: CaseIterable { case name, group, folder, time, day, instruction }
 
     @Published var field = Field.name
     @Published var name: String
@@ -13,6 +13,9 @@ final class AutomationDraft: ObservableObject, KeyOverlay {
     @Published var folder: String
     @Published var time: String
     @Published var weekdays: Set<Int>
+    /// Runs once, on `day`, instead of on weekdays.
+    @Published var once: Bool
+    @Published var day: String
     @Published var instruction: String
     @Published private(set) var problem: String?
     private let original: Automation?
@@ -26,7 +29,25 @@ final class AutomationDraft: ObservableObject, KeyOverlay {
         self.folder = automation?.folder ?? folder
         time = automation.map { String(format: "%02d:%02d", $0.schedule.hour, $0.schedule.minute) } ?? "09:00"
         weekdays = Set(automation?.schedule.weekdays ?? [])
+        once = automation?.schedule.isOnce ?? false
+        day = automation?.schedule.day ?? ""
         instruction = automation?.instruction ?? ""
+        self.onSave = onSave
+        self.onClose = onClose
+    }
+
+    /// A todo handed to Claude: it runs once, on the todo's day or today, and the time is asked.
+    init(todo title: String, folder: String, day: String?, onSave: @escaping (Automation) -> Void, onClose: @escaping () -> Void) {
+        original = nil
+        name = String(title.split(separator: "\n").first ?? "")
+        group = ""
+        self.folder = folder
+        time = "09:00"
+        weekdays = []
+        once = true
+        self.day = day ?? DueDate.parse("today")!
+        instruction = title
+        field = .time
         self.onSave = onSave
         self.onClose = onClose
     }
@@ -50,16 +71,23 @@ final class AutomationDraft: ObservableObject, KeyOverlay {
         let name = name.trimmingCharacters(in: .whitespaces), instruction = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, !instruction.isEmpty else { return problem = Labels.nameMissing }
         guard let clock = Schedule.time(time) else { return problem = Labels.timeInvalid }
-        let schedule = Schedule(hour: clock.hour, minute: clock.minute, weekdays: weekdays.count == 7 ? [] : weekdays.sorted())
+        let schedule: Schedule
+        if once {
+            guard let day = DueDate.parse(day) else { return problem = Labels.dueInvalid }
+            schedule = Schedule(hour: clock.hour, minute: clock.minute, day: day)
+        } else {
+            schedule = Schedule(hour: clock.hour, minute: clock.minute, weekdays: weekdays.count == 7 ? [] : weekdays.sorted())
+        }
         let group = group.trimmingCharacters(in: .whitespaces)
         onSave(Automation(id: original?.id ?? UUID().uuidString, name: name, group: group.isEmpty ? Labels.automations : group,
                           folder: folder, instruction: instruction, schedule: schedule, created: original?.created ?? Date(),
                           runs: original?.runs ?? []))
     }
 
+    /// The day field is there only for a schedule that runs once.
     private func move(by step: Int) {
-        let all = Field.allCases
-        field = all[(all.firstIndex(of: field)! + step) % all.count]
+        let all = Field.allCases.filter { once || $0 != .day }
+        field = all[((all.firstIndex(of: field) ?? 0) + step + all.count) % all.count]
     }
 
     func handle(_ event: NSEvent) -> Bool {
@@ -67,7 +95,7 @@ final class AutomationDraft: ObservableObject, KeyOverlay {
         case Shortcut(53, []): close()
         case Shortcut(36, .command): save()
         case Shortcut(48, []): move(by: 1)
-        case Shortcut(48, .shift): move(by: Field.allCases.count - 1)
+        case Shortcut(48, .shift): move(by: -1)
         default: return false
         }
         return true
@@ -100,18 +128,25 @@ struct AutomationEditor: View {
                         }
                     }
                     field(Labels.time) { TextField("", text: $draft.time).textFieldStyle(.plain).frame(width: 80).focused($focus, equals: .time) }
-                    field(Labels.days) {
+                    field(Labels.repeats) {
                         HStack(spacing: 6) {
-                            ForEach([2, 3, 4, 5, 6, 7, 1], id: \.self) { day in
-                                let isOn = draft.weekdays.isEmpty || draft.weekdays.contains(day)
-                                Button { draft.toggle(day) } label: {
-                                    Text(Labels.weekdayNames[day - 1]).frame(width: 30, height: 26)
-                                        .background(isOn ? Color.theme(\.raised) : .clear)
-                                        .border(isOn ? Color.theme(\.accent) : Color.theme(\.line))
+                            toggle(Labels.repeating, isOn: !draft.once) { draft.once = false }
+                            toggle(Labels.once, isOn: draft.once) { draft.once = true }
+                        }
+                    }
+                    if draft.once {
+                        field(Labels.dueDay) {
+                            TextField("", text: $draft.day, prompt: Text(Labels.onceHint).foregroundStyle(Color.theme(\.dim)))
+                                .textFieldStyle(.plain).frame(width: 220).focused($focus, equals: .day)
+                        }
+                    } else {
+                        field(Labels.days) {
+                            HStack(spacing: 6) {
+                                ForEach([2, 3, 4, 5, 6, 7, 1], id: \.self) { day in
+                                    toggle(Labels.weekdayNames[day - 1], isOn: draft.weekdays.isEmpty || draft.weekdays.contains(day)) { draft.toggle(day) }
                                 }
-                                .buttonStyle(.plain)
+                                Text(draft.weekdays.isEmpty ? Labels.everyDay : "").foregroundStyle(Color.theme(\.dim)).padding(.leading, 8)
                             }
-                            Text(draft.weekdays.isEmpty ? Labels.everyDay : "").foregroundStyle(Color.theme(\.dim)).padding(.leading, 8)
                         }
                     }
                     field(Labels.instruction) {
@@ -137,6 +172,16 @@ struct AutomationEditor: View {
         .onShown { focus = draft.field }
         .onChange(of: draft.field) { _, field in focus = field }
         .onChange(of: focus) { _, field in if let field { draft.field = field } }
+    }
+
+    private func toggle(_ title: String, isOn: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).padding(.horizontal, 8).frame(minWidth: 30, minHeight: 26)
+                .background(isOn ? Color.theme(\.raised) : .clear)
+                .border(isOn ? Color.theme(\.accent) : Color.theme(\.line))
+        }
+        .buttonStyle(.plain)
+        .hoverable()
     }
 
     private func field<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {

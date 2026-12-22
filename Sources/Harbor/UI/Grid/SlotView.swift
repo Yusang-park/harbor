@@ -10,7 +10,8 @@ final class SlotView: NSView {
     private let handle = GrabHandle()
     private let outline = CALayer()
     /// Underlines the file name under the pointer.
-    private let linkLine = NSView()
+    /// One underline for each line a hovered path takes.
+    private var linkLines: [NSView] = []
 
     init(store: WorkspaceStore, sessionID: String, terminal: SurfaceView, actions: SessionActions?,
          onDrag: @escaping (NSEvent, NSImage) -> Void) {
@@ -34,10 +35,6 @@ final class SlotView: NSView {
         addSubview(header)
         addSubview(terminal)
         addSubview(handle)
-        linkLine.wantsLayer = true
-        linkLine.layer!.backgroundColor = Theme.current.text.cgColor
-        linkLine.isHidden = true
-        addSubview(linkLine)
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
         outline.zPosition = 1
         layer!.addSublayer(outline)
@@ -53,9 +50,13 @@ final class SlotView: NSView {
     var isFocused = false { didSet { paintOutline() } }
 
     /// The sorting just moved the session here: a thick border and a wash for a moment.
-    var hasArrived = false { didSet { paintOutline() } }
+    var hasArrived = false { didSet { paintOutline(fades: true) } }
 
-    private func paintOutline() {
+    /// The border jumps to its new look; only the arrival light fades in and out.
+    private func paintOutline(fades: Bool = false) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(!fades)
+        defer { CATransaction.commit() }
         let color = isListening ? Theme.current.green : Theme.current.blue
         outline.borderColor = color.cgColor
         outline.borderWidth = isListening || hasArrived ? 2 : isFocused ? 1 : 0
@@ -85,11 +86,43 @@ final class SlotView: NSView {
     override func mouseExited(with event: NSEvent) { handle.isHidden = true }
 
     /// `span` is in the terminal's coordinates.
-    func showLink(_ span: NSRect?) {
-        guard let span else { return linkLine.isHidden = true }
-        let frame = convert(span, from: terminal)
-        linkLine.frame = NSRect(x: frame.minX, y: frame.maxY - 1, width: frame.width, height: 1)
-        linkLine.isHidden = false
+    func showLink(_ spans: [NSRect]) {
+        while linkLines.count < spans.count {
+            let line = PassThroughView()
+            line.wantsLayer = true
+            line.layer!.backgroundColor = Theme.current.text.cgColor
+            addSubview(line)
+            linkLines.append(line)
+        }
+        for (index, line) in linkLines.enumerated() {
+            line.isHidden = index >= spans.count
+            guard index < spans.count else { continue }
+            let frame = convert(spans[index], from: terminal)
+            line.frame = NSRect(x: frame.minX, y: frame.maxY - 1, width: frame.width, height: 1)
+        }
+    }
+
+    private static let copiedShown: TimeInterval = 1.2
+    private var copiedNote: NSTextField?
+
+    /// A short note at the top right that the whole text was copied.
+    func showCopied() {
+        copiedNote?.removeFromSuperview()
+        let note = NSTextField(labelWithString: Labels.copied)
+        note.font = .monospacedSystemFont(ofSize: 12, weight: .medium)
+        note.textColor = Theme.current.background
+        note.wantsLayer = true
+        note.layer!.backgroundColor = Theme.current.accent.cgColor
+        note.alignment = .center
+        note.sizeToFit()
+        let size = NSSize(width: note.frame.width + 20, height: note.frame.height + 8)
+        note.frame = NSRect(x: bounds.maxX - size.width - 12, y: terminal.frame.maxY - size.height - 12, width: size.width, height: size.height)
+        addSubview(note)
+        copiedNote = note
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.copiedShown) { [weak self, weak note] in
+            note?.removeFromSuperview()
+            if self?.copiedNote === note { self?.copiedNote = nil }
+        }
     }
 
     private func focusTerminal() { window?.makeFirstResponder(terminal) }

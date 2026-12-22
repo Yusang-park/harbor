@@ -7,9 +7,17 @@ import HarborCore
 /// arrows move too, Enter opens and Esc goes back to the sessions.
 @MainActor
 final class KeyboardZone: ObservableObject, KeyOverlay {
-    enum Place: Equatable { case sessions, tabs(Int), waiting(Int) }
+    enum Place: Equatable { case sessions, tabs(Int), waiting(Int), automations }
 
     @Published private(set) var place = Place.sessions
+    /// Past the leftmost session the focus keys go into the sidebar.
+    var onPastLeft: () -> Void = {}
+    /// Past the rightmost session they go into the open file.
+    var onPastRight: () -> Void = {}
+    /// Enter on the automation cell at the right end of the waiting bar.
+    var onOpenAutomations: () -> Void = {}
+    var onRenameTab: (Int) -> Void = { _ in }
+    var onCloseTab: (Int) -> Void = { _ in }
     private let store: WorkspaceStore
     private let settings: SettingsStore
     private var observers: Set<AnyCancellable> = []
@@ -30,7 +38,9 @@ final class KeyboardZone: ObservableObject, KeyOverlay {
                 return store.moveFocus(direction)
             }
             if direction == .up, let index = store.tabs.firstIndex(where: { $0.id == store.selectedTabID }) { place = .tabs(index) }
-            if direction == .down, !store.allWaiting.isEmpty { place = .waiting(0) }
+            if direction == .down { place = store.allWaiting.isEmpty ? .automations : .waiting(0) }
+            if direction == .left { onPastLeft() }
+            if direction == .right { onPastRight() }
         case .tabs(let index):
             switch direction {
             case .left: place = .tabs(max(index - 1, 0))
@@ -41,9 +51,15 @@ final class KeyboardZone: ObservableObject, KeyOverlay {
         case .waiting(let index):
             switch direction {
             case .left: place = .waiting(max(index - 1, 0))
-            case .right: place = .waiting(min(index + 1, store.allWaiting.count - 1))
+            case .right: place = index + 1 < store.allWaiting.count ? .waiting(index + 1) : .automations
             case .up: leave()
             case .down: break
+            }
+        case .automations:
+            switch direction {
+            case .left: if !store.allWaiting.isEmpty { place = .waiting(store.allWaiting.count - 1) }
+            case .up: leave()
+            case .right, .down: break
             }
         }
     }
@@ -64,6 +80,11 @@ final class KeyboardZone: ObservableObject, KeyOverlay {
             store.openWaiting(index: index)
         case (Shortcut(51, []), .waiting(let index)) where store.allWaiting.indices.contains(index):
             store.dismissWaiting(store.allWaiting[index].id)
+        case (Shortcut(36, []), .automations):
+            leave()
+            onOpenAutomations()
+        case (Shortcut(15, []), .tabs(let index)): onRenameTab(index)
+        case (Shortcut(51, []), .tabs(let index)): onCloseTab(index)
         case (Shortcut(53, []), _): leave()
         default:
             // Any other key goes on to its shortcut or the terminal; the focus keys stay here.
@@ -76,6 +97,7 @@ final class KeyboardZone: ObservableObject, KeyOverlay {
 
     private func fit() {
         guard case .waiting(let index) = place else { return }
+        guard store.allWaiting.count > 0 else { place = .automations; return }
         let count = store.allWaiting.count
         place = count == 0 ? .sessions : .waiting(min(index, count - 1))
     }

@@ -16,6 +16,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var shortcuts = ShortcutCenter(settings: settings, store: store) { [unowned self] in perform($0) }
     private var window: NSWindow!
     private var overlayView: NSView?
+    /// The overlay is a panel beside the sidebar, not a window over everything.
+    private var overlayIsDocked = false
+    /// The sidebar reopens on the tab it last showed.
+    private var lastSidebar = SidebarTab.todo
     private var translation: Translation?
     private var settingsScreen: SettingsScreen?
     private var peek: (view: PeekView, returnTo: String?)?
@@ -26,15 +30,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let todos = TodoStore()
     private lazy var automationModel = AutomationScreenModel(store: automations)
     private lazy var longTermModel = LongTermModel(store: store)
-    private lazy var todoModel = TodoBoardModel(todos: todos, automations: automations)
+    private lazy var todoModel = TodoBoardModel(todos: todos)
+    private lazy var sidebarKeys = SidebarKeys(app: app, lists: [.todo: todoModel, .automations: automationModel, .longTerm: longTermModel])
     private lazy var preview = FilePreview(app: app)
-    private var screenHost: NSView!
+    private var sidebarHost: NSView!
+    private var fullScreenObservers: [Any] = []
     private var center: CenterView!
     private var draft: AnyObject?
     private var previewObserver: Any?
     private var zoneObserver: Any?
     /// The session whose file link opened the file shown beside the sessions.
     private var previewSessionID: String?
+    private var fileSplit: PreviewSplit?
     private let permissions = Permissions()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -62,7 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.onFocusChange = { [grid] in grid.focusTerminal() }
         store.onRemove = { [grid] in grid.detach($0) }
         store.onOpenAutomation = { [unowned self] id in
-            setMode(.automations)
+            openSidebar(.automations)
             automationModel.select(id)
         }
         store.onDismissAutomation = { [automations] in automations.markRead($0) }
@@ -72,26 +79,119 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         automationModel.onDelete = { [unowned self] in deleteAutomation($0) }
         longTermModel.onOpen = { [unowned self] in showPeek($0) }
         todoModel.onStart = { [unowned self] in startSession(for: $0) }
-        todoModel.onEdit = { [unowned self] in editTodo($0) }
+        todoModel.onAutomate = { [unowned self] in automate($0) }
+        // The open todo, clicked or entered again, closes.
+        todoModel.onEdit = { [unowned self] item in
+            if overlayIsDocked, overlayView != nil, (draft as? TodoDraft)?.original?.id == item.id { return closeOverlay() }
+            editTodo(item)
+        }
         grid.onWordClick = { [unowned self] in showFile(named: $1, from: $0) }
         grid.onEmptyClick = { [unowned self] in openNewSession() }
         grid.actions = self
+        // Opened from a waiting session's panel, the file shows inside that panel, in front.
         previewObserver = app.$preview.sink { [unowned self] url in
+            let hadKeys = preview.hasKeys
             preview.show(url)
-            center.showsPreview = url != nil
+            if let peek {
+                peek.view.side = url == nil ? nil : preview
+                if url == nil, hadKeys { window.makeFirstResponder(peek.view.slot.terminal) }
+            } else if url != nil, let id = previewSessionID {
+                openSplit(with: id)
+            } else if url == nil, fileSplit != nil {
+                closeSplit()
+                restoreFocus()
+            }
+            if url != nil { preview.takeKeys() }
         }
-        shortcuts.onMode = { [unowned self] in setMode($0) }
+        // A clicked file closes on Esc or ⌘W by itself, without asking.
+        shortcuts.first = { [unowned self] event in
+            let shortcut = Shortcut(event)
+            // The todo editor beside the sidebar keeps the typing keys, but not the sidebar's own keys.
+            if overlayIsDocked, overlayView != nil {
+                if shortcut == settings.shortcuts[.toggleSidebar] { closeSidebar(); return true }
+                if let tab = SidebarTab.allCases.first(where: { $0.shortcut == shortcut }) {
+                    if app.sidebar == tab { closeOverlay() } else { openSidebar(tab) }
+                    return true
+                }
+                if shortcut == settings.shortcuts[.closeSession] { closeOverlay(); return true }
+            }
+            // On a phone's screen ⌘⇧← and ⌘⇧→ go along the phone tabs, as on the sidebar's tabs; left of the first is the session.
+            if let shown = app.preview, PreviewItem(shown).isDevice, preview.hasKeys,
+               let action = settings.action(for: shortcut), [.focusLeft, .focusRight].contains(action) {
+                let devices = DeviceEntry.all().map(\.url)
+                let index = devices.firstIndex(of: shown) ?? 0
+                let next = index + (action == .focusRight ? 1 : -1)
+                guard devices.indices.contains(next) else {
+                    if next < 0 { if let peek { window.makeFirstResponder(peek.view.slot.terminal) } else { restoreFocus() } }
+                    return true
+                }
+                app.preview = devices[next]
+                DispatchQueue.main.async { [unowned self] in preview.takeKeys() }
+                return true
+            }
+            // Beside an open file, left and right go between the file and its session; up and down move on as anywhere else,
+            // to the waiting bar or the sessions above and below.
+            if let fileSplit, let action = settings.action(for: shortcut), [.focusLeft, .focusRight].contains(action) {
+                if action == .focusRight { preview.takeKeys() }
+                if action == .focusLeft { window.makeFirstResponder(fileSplit.slot.terminal) }
+                return true
+            }
+            guard app.preview != nil, preview.hasKeys else { return false }
+            if shortcut == settings.shortcuts[.focusLeft] {
+                if let peek { window.makeFirstResponder(peek.view.slot.terminal) } else { restoreFocus() }
+                return true
+            }
+            if shortcut == Shortcut(15, .command) {
+                preview.reload()
+                return true
+            }
+            // On a phone ⌘W turns it off, as it closes a session; Esc only hides the pane.
+            if shortcut == settings.shortcuts[.closeSession], let shown = app.preview, PreviewItem(shown).isDevice {
+                turnOffDevice()
+                return true
+            }
+            if shortcut == Shortcut(31, .command), let shown = app.preview {
+                switch PreviewItem(shown) {
+                case .file(let url): NSWorkspace.shared.activateFileViewerSelecting([url])
+                case .web(let url): NSWorkspace.shared.open(url)
+                case .iOSSimulator, .android: break
+                }
+                return true
+            }
+            guard shortcut == Shortcut(53, []) || shortcut == settings.shortcuts[.closeSession] else { return false }
+            app.preview = nil
+            return true
+        }
+        shortcuts.onSidebar = { [unowned self] in pressSidebarKey($0) }
+        sidebarKeys.onSelect = { [unowned self] in openSidebar($0) }
+        sidebarKeys.onLeave = { [unowned self] in leaveSidebar() }
+        sidebarKeys.onResize = { [unowned self] in resizeSidebar(to: settings.sidebarWidth + $0, keeps: true) }
+        center.edge.onResize = { [unowned self] in resizeSidebar(to: $0, keeps: false) }
+        center.edge.onSettle = { [unowned self] in resizeSidebar(to: $0, keeps: true) }
+        zone.onPastRight = { [unowned self] in if app.preview != nil { preview.takeKeys() } }
+        zone.onPastLeft = { [unowned self] in openSidebar(app.sidebar ?? lastSidebar) }
+        NotificationCenter.default.addObserver(forName: .turnOffDevice, object: nil, queue: .main) { [unowned self] _ in
+            MainActor.assumeIsolated { turnOffDevice() }
+        }
+        zone.onOpenAutomations = { [unowned self] in openSidebar(.automations) }
+        zone.onRenameTab = { [unowned self] in if store.tabs.indices.contains($0) { renameTab(store.tabs[$0]) } }
+        zone.onCloseTab = { [unowned self] in if store.tabs.indices.contains($0) { closeTab(store.tabs[$0]) } }
         dictation.fieldTarget = { [unowned self] in overlayView == nil ? nil : window.firstResponder as? NSTextView }
         grid.reload()
         grid.focusTerminal()
         store.startPolling()
         shortcuts.screen = zone
         // Out on the tab row or the waiting bar, the terminal lets go of the cursor; back, it takes it again.
-        grid.onTerminalFocus = { [unowned self] in zone.leave() }
+        grid.onTerminalFocus = { [unowned self] in
+            zone.leave()
+            releaseSidebarCursor()
+            // A docked form lets the sessions be clicked; going there puts it away.
+            if overlayIsDocked { closeOverlay() }
+        }
         zoneObserver = zone.$place.sink { [unowned self] place in
             let isOut = place != .sessions
             grid.showsFocus = !isOut
-            if isOut { window.makeFirstResponder(nil) } else if overlayView == nil, app.mode == .sessions { grid.focusTerminal() }
+            if isOut { window.makeFirstResponder(nil) } else if overlayView == nil, !app.sidebarHasCursor { grid.focusTerminal() }
         }
         shortcuts.start(window: window)
         settings.onShortcutsChange = { [unowned self] in dictation.registerHotKey() }
@@ -110,7 +210,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.draft = draft
     }
 
-    func applicationWillTerminate(_ notification: Notification) { dictation.stop() }
+    func applicationWillTerminate(_ notification: Notification) {
+        window.saveFrame(usingName: Self.frameName)
+        dictation.stop()
+    }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
     func applicationDidBecomeActive(_ notification: Notification) {
@@ -128,14 +231,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let content = NSView()
         let top = NSHostingView(rootView: TopBars(app: app, store: store, usage: usage, automations: automations, todos: todos, row: tabRow, zone: zone, settings: settings, actions: self))
         tabRow.view = top
-        let screens = NSHostingView(rootView: ModeScreen(app: app, store: store, automations: automations, todos: todos,
-                                                         automationModel: automationModel, longTermModel: longTermModel, todoModel: todoModel))
-        screens.sizingOptions = []
-        screens.safeAreaRegions = []
-        screens.isHidden = true
-        screenHost = screens
-        center = CenterView(main: [grid, screens], preview: preview)
-        let bottom = NSHostingView(rootView: WaitingBar(store: store, zone: zone))
+        let sidebar = NSHostingView(rootView: Sidebar(app: app, store: store, todos: todos, automations: automations, todoModel: todoModel,
+                                                      automationModel: automationModel, longTermModel: longTermModel) { [unowned self] in openSidebar($0) })
+        sidebar.sizingOptions = []
+        sidebar.safeAreaRegions = []
+        sidebarHost = sidebar
+        center = CenterView(main: grid, sidebar: sidebar, preview: preview)
+        center.willResizeMain = { [grid] in grid.holdPictures() }
+        let bottom = NSHostingView(rootView: WaitingBar(store: store, zone: zone, automations: automations) { [unowned self] in openSidebar(.automations) })
         top.sizingOptions = []
         bottom.sizingOptions = []
         // The top rows sit in the title bar area.
@@ -168,10 +271,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.isReleasedWhenClosed = false
         // The window opens where it was left; the first time, it fills the main screen. The name alone saves
         // each move but restores nothing.
+        // Restored first: naming the window saves its current frame at once, over the one left last time.
+        window.isRestorable = false
+        if !window.setFrameUsingName(Self.frameName, force: true) { window.setFrame(frame, display: false) }
         window.setFrameAutosaveName(Self.frameName)
-        if !window.setFrameUsingName(Self.frameName) { window.setFrame(frame, display: false) }
         window.layoutIfNeeded()
         window.makeKeyAndOrderFront(nil)
+        watchFullScreen()
     }
 
     private func perform(_ action: ShortcutAction) -> Bool {
@@ -195,26 +301,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .dictate: return false
         case .newTodo: openQuickTodo()
         case .toggleLongTerm: toggleLongTerm()
+        case .toggleSidebar: toggleSidebar()
+        case .showSimulator: showSimulator()
+        case .moveToPreviousTab: moveFocusedSession(by: -1)
+        case .moveToNextTab: moveFocusedSession(by: 1)
         }
         return true
     }
 
     /// On the sessions screen the focus keys also reach the tab row and the waiting bar.
     private func moveFocus(_ direction: TabLayout.Direction) {
-        if app.mode == .sessions { zone.move(direction) } else { store.moveFocus(direction) }
+        guard app.sidebarHasCursor else { return zone.move(direction) }
+        guard let event = NSApp.currentEvent, sidebarKeys.move(direction, like: event) else { return leaveSidebar() }
     }
 
     // MARK: Overlays
 
-    private func show<Content: View>(_ content: Content, keys: KeyOverlay) {
+    /// A window over the sessions, or with `docked` a panel that wide beside the sidebar, leaving the rest clickable.
+    private func show<Content: View>(_ content: Content, keys: KeyOverlay, docked: CGFloat? = nil) {
         closeOverlay()
         let view = NSHostingView(rootView: content)
         view.sizingOptions = []
         view.safeAreaRegions = []
-        view.frame = window.contentView!.bounds
-        view.autoresizingMask = [.width, .height]
+        let bounds = window.contentView!.bounds
+        if let docked {
+            view.frame = NSRect(x: center.sidebarWidth, y: WaitingBar.height, width: docked,
+                                height: bounds.height - WaitingBar.height - TopBars.height)
+            view.autoresizingMask = [.height]
+        } else {
+            view.frame = bounds
+            view.autoresizingMask = [.width, .height]
+        }
         window.contentView!.addSubview(view)
         overlayView = view
+        overlayIsDocked = docked != nil
         shortcuts.overlay = keys
         window.makeFirstResponder(view)
     }
@@ -229,25 +349,104 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The cursor goes back to the sessions, or to the screen shown instead of them.
     private func restoreFocus() {
-        if app.mode == .sessions { grid.focusTerminal() } else { window.makeFirstResponder(screenHost) }
+        if app.sidebarHasCursor { window.makeFirstResponder(sidebarHost) } else { grid.focusTerminal() }
     }
 
     // MARK: Modes
 
-    func setMode(_ mode: Mode) {
+    // MARK: Sidebar
+
+    func toggleSidebar() {
+        if app.sidebar == nil { openSidebar(lastSidebar) } else { closeSidebar() }
+    }
+
+    /// F1 to F3 open the sidebar on their tab; pressed again there, they close it.
+    private func pressSidebarKey(_ tab: SidebarTab) {
+        app.sidebarOnTabs = false
+        if app.sidebar == tab, app.sidebarHasCursor { closeSidebar() } else { openSidebar(tab) }
+    }
+
+    /// Shows the tab and gives the sidebar the cursor.
+    private func openSidebar(_ tab: SidebarTab) {
         if peek != nil { closePeek() }
+        if app.sidebar != tab { closeOverlay() }
         zone.leave()
-        app.mode = mode
-        grid.isHidden = mode != .sessions
-        screenHost.isHidden = mode == .sessions
-        shortcuts.screen = switch mode {
-        case .sessions: zone
-        case .automations: automationModel
-        case .longTerm: longTermModel
-        case .todo: todoModel
-        }
-        if mode == .sessions { grid.reload() }
+        app.sidebar = tab
+        lastSidebar = tab
+        app.sidebarHasCursor = true
+        center.sidebarWidth = settings.sidebarWidth
+        shortcuts.screen = sidebarKeys
         restoreFocus()
+    }
+
+    /// A drag changes the width live and keeps it when let go; ⌘+ and ⌘− keep it at once.
+    private func resizeSidebar(to width: Double, keeps: Bool) {
+        let width = SidebarSize.clamp(width)
+        center.sidebarWidth = width
+        if overlayIsDocked { overlayView?.frame.origin.x = width }
+        if keeps { settings.setSidebarWidth(width) }
+    }
+
+    private func closeSidebar() {
+        closeOverlay()
+        app.sidebar = nil
+        center.sidebarWidth = 0
+        leaveSidebar()
+    }
+
+    /// The sessions take the cursor back; the sidebar stays open.
+    private func leaveSidebar() {
+        releaseSidebarCursor()
+        restoreFocus()
+    }
+
+    private func releaseSidebarCursor() {
+        app.sidebarHasCursor = false
+        app.sidebarOnTabs = false
+        shortcuts.screen = zone
+    }
+
+    // MARK: Full screen
+
+    /// Full screen hides the window buttons, so the top row moves left; the bar that slides down takes the theme.
+    private func watchFullScreen() {
+        let center = NotificationCenter.default
+        fullScreenObservers = [
+            center.addObserver(forName: NSWindow.willEnterFullScreenNotification, object: window, queue: .main) { [unowned self] _ in
+                MainActor.assumeIsolated { app.isFullScreen = true }
+            },
+            center.addObserver(forName: NSWindow.didEnterFullScreenNotification, object: window, queue: .main) { [unowned self] _ in
+                MainActor.assumeIsolated { FullScreenTitlebar.paint(window) }
+            },
+            center.addObserver(forName: NSWindow.willExitFullScreenNotification, object: window, queue: .main) { [unowned self] _ in
+                MainActor.assumeIsolated { app.isFullScreen = false }
+            },
+        ]
+    }
+
+    /// Turns the shown phone off and closes the pane: an iOS Simulator shuts down, an Android emulator saves and quits.
+    private func turnOffDevice() {
+        guard let shown = app.preview else { return }
+        switch PreviewItem(shown) {
+        case .iOSSimulator(let udid):
+            let simctl = Process()
+            simctl.executableURL = URL(filePath: "/usr/bin/xcrun")
+            simctl.arguments = ["simctl", "shutdown", udid]
+            try? simctl.run()
+        case .android(let avd):
+            DispatchQueue.global().async { AndroidEmulator.shutDown(avd) }
+        case .file, .web: return
+        }
+        app.preview = nil
+        restoreFocus()
+    }
+
+    /// Moves the focused session to the tab beside its own; past the last tab it gets a new one.
+    private func moveFocusedSession(by step: Int) {
+        guard let id = store.focusedID, let index = store.tabs.firstIndex(where: { $0.id == store.selectedTabID }) else { return }
+        let target = index + step
+        if target >= store.tabs.count { store.placeInNewTab(id, at: store.tabs.count) }
+        else if target >= 0 { store.place(id, in: store.tabs[target].id) }
     }
 
     private func toggleLongTerm() {
@@ -255,14 +454,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             closePeek()
             return store.toggleLongTerm(id)
         }
-        if app.mode == .longTerm, let id = longTermModel.selected { return store.toggleLongTerm(id) }
+        if app.sidebar == .longTerm, app.sidebarHasCursor, let id = longTermModel.selected { return store.toggleLongTerm(id) }
         store.focusedID.map(store.toggleLongTerm)
     }
 
     // MARK: Windows
 
     func openNewSession(text: String = "", folder: String? = nil) {
-        if app.mode != .sessions { setMode(.sessions) }
         var folders = store.recentFolders
         if let folder {
             folders.removeAll { $0 == folder }
@@ -299,7 +497,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                   closeOverlay()
                               },
                               onClose: { [unowned self] in closeOverlay() })
-        show(QuickTodoPanel(draft: draft, voiceKeys: settings.shortcuts[.dictate]?.label), keys: draft)
+        let voiceKeys = settings.shortcuts[.dictate]?.label
+        // From the open sidebar the form docks beside it; ⌘N brings it up over the sessions.
+        if app.sidebar == .todo {
+            let start = item.map { item in { [unowned self] in closeOverlay(); startSession(for: item) } }
+            let complete = item.map { item in { [unowned self] in closeOverlay(); todos.complete(item.id) } }
+            let handOver = item.map { item in { [unowned self] in closeOverlay(); automate(item) } }
+            show(DockedTodoEditor(draft: draft, voiceKeys: voiceKeys, onStart: start, onComplete: complete, onAutomate: handOver),
+                 keys: draft, docked: DockedTodoEditor.width)
+        } else {
+            show(QuickTodoPanel(draft: draft, voiceKeys: voiceKeys), keys: draft)
+        }
         self.draft = draft
     }
 
@@ -320,7 +528,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.messageText = Labels.deleteQuestion
         alert.informativeText = "\(automation.name)\n\(Labels.deleteDetail)"
         alert.addButton(withTitle: Labels.delete)
-        alert.addButton(withTitle: Labels.cancel)
+        alert.addButton(withTitle: Labels.cancel).keyEquivalent = "\u{1b}"
         alert.beginSheetModal(for: window) { [unowned self] response in
             if response == .alertFirstButtonReturn { automations.delete(automation.id) }
             restoreFocus()
@@ -333,41 +541,100 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let run = automation.lastRun, let id = run.conversation, let conversation = Conversation(agent: .claude, id: id) else {
             return NSSound.beep()
         }
-        setMode(.sessions)
+        leaveSidebar()
         store.addSession(in: automation.folder, command: conversation.resumeCommand)
     }
 
+    /// Finished runs wait in the automations tab and are counted in the waiting bar's automation cell,
+    /// not listed with the sessions that need an answer.
     private func showAutomationNews() {
-        store.automationWaiting = automations.unread.compactMap { id in
-            guard let automation = automations.automation(id), let run = automation.lastRun else { return nil }
-            return WorkspaceStore.Waiting(id: WorkspaceStore.automationPrefix + id, title: automation.name, note: run.summary,
-                                          status: run.failed ? .ask : .done, since: run.started)
-        }
+        store.automationWaiting = []
     }
 
     /// A todo becomes the first message of a new session in its project's folder.
-    private func startSession(for item: TodoItem) {
-        let text = ([item.title] + [item.link].compactMap { $0 }).joined(separator: "\n")
-        let folder = item.project.flatMap { project in
+    private func folder(of item: TodoItem) -> String? {
+        item.project.flatMap { project in
             store.recentFolders.first { URL(filePath: $0).lastPathComponent.lowercased().filter { $0.isLetter || $0.isNumber }
                 == project.lowercased().filter { $0.isLetter || $0.isNumber } }
         }
-        openNewSession(text: text, folder: folder)
+    }
+
+    /// The todo becomes an automation that runs once; it leaves the todo list when the automation is saved.
+    private func automate(_ item: TodoItem) {
+        let text = ([item.title] + [item.link].compactMap { $0 }).joined(separator: "\n")
+        let draft = AutomationDraft(todo: text, folder: folder(of: item) ?? store.recentFolders[0], day: item.due,
+                                    onSave: { [unowned self] in
+                                        automations.save($0)
+                                        todos.complete(item.id)
+                                        automationModel.selectedID = $0.id
+                                        closeOverlay()
+                                    },
+                                    onClose: { [unowned self] in closeOverlay() })
+        show(AutomationEditor(draft: draft), keys: draft)
+        self.draft = draft
+    }
+
+    private func startSession(for item: TodoItem) {
+        let text = ([item.title] + [item.link].compactMap { $0 }).joined(separator: "\n")
+        openNewSession(text: text, folder: folder(of: item))
         if let draft = draft as? NewSessionDraft { item.images.forEach { draft.attachments.add(URL(filePath: $0)) } }
+    }
+
+    /// The running iOS Simulator beside the session with the cursor, live and touchable. Pressed again, it closes.
+    private func showSimulator() {
+        // A running iOS Simulator first, then an Android emulator; the tabs above the screen switch between them.
+        let url = DeviceEntry.all().first?.url
+        guard let url else {
+            let alert = NSAlert()
+            alert.messageText = Labels.noSimulator
+            alert.addButton(withTitle: Labels.close).keyEquivalent = "\u{1b}"
+            return alert.beginSheetModal(for: window) { [unowned self] _ in restoreFocus() }
+        }
+        let sessionID = peek?.view.slot.sessionID ?? store.focusedID
+        previewSessionID = app.preview == url ? nil : sessionID
+        app.preview = app.preview == url ? nil : url
     }
 
     /// A clicked word that names a file opens beside the sessions. Clicking it again closes it.
     private func showFile(named word: String, from sessionID: String) {
+        // A web address opens as a page in the same place, unless the word names a file here.
+        if let page = WebLink.url(word), store.sessions[sessionID].map({ FileLink.existing(word, folder: $0.folder) == nil }) != false {
+            previewSessionID = app.preview == page ? nil : sessionID
+            app.preview = app.preview == page ? nil : page
+            return
+        }
         guard let folder = store.sessions[sessionID]?.folder else { return }
         guard let found = FileLink.existing(word, folder: folder) else { return }
         let url = URL(filePath: found)
+        // A web page opens in its own browser window, where it can run.
+        if ["html", "htm"].contains(url.pathExtension.lowercased()) {
+            NSWorkspace.shared.open(url)
+            return
+        }
+        previewSessionID = app.preview == url ? nil : sessionID
         app.preview = app.preview == url ? nil : url
-        previewSessionID = app.preview == nil ? nil : sessionID
     }
 
-    /// The file stays open only while the session that opened it is on screen.
+    private func openSplit(with id: String) {
+        if let fileSplit, fileSplit.slot.sessionID == id { return }
+        if fileSplit != nil { closeSplit() }
+        let view = PreviewSplit(slot: grid.lend(id), preview: preview)
+        fileSplit = view
+        center.cover = view
+    }
+
+    private func closeSplit() {
+        guard let fileSplit else { return }
+        self.fileSplit = nil
+        center.cover = nil
+        center.reclaimPreview()
+        grid.takeBack(fileSplit.slot)
+        grid.reload()
+    }
+
+    /// The file stays open only while the session that opened it is on screen, in the tab or in the waiting panel.
     private func closePreviewIfItsSessionLeft() {
-        guard let id = previewSessionID, !store.selectedTab.layout.sessions.contains(id) else { return }
+        guard let id = previewSessionID, !store.selectedTab.layout.sessions.contains(id), peek?.view.slot.sessionID != id else { return }
         app.preview = nil
         previewSessionID = nil
     }
@@ -375,6 +642,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func showPeek(_ id: String) {
         guard peek?.view.slot.sessionID != id else { return }
         closeOverlay()
+        // A file open with its session closes first: the panel shows files of its own session.
+        if fileSplit != nil { app.preview = nil }
         let returnTo = peek?.returnTo ?? store.focusedID
         endPeek()
         let view = PeekView(slot: grid.lend(id), store: store, settings: settings,
@@ -382,6 +651,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                             onGoToTab: { [unowned self] in store.open(id) },
                             onEndSession: { [unowned self] in endPeekedSession(id) })
         view.onToggleLongTerm = { [unowned self] in toggleLongTerm() }
+        view.onFocusRight = { [unowned self] in
+            guard app.preview != nil else { return false }
+            preview.takeKeys()
+            return true
+        }
         view.frame = center.frame
         view.autoresizingMask = [.width, .height]
         window.contentView!.addSubview(view)
@@ -411,6 +685,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func endPeek() {
         guard let peek else { return }
         self.peek = nil
+        if peek.view.side != nil {
+            peek.view.side = nil
+            center.reclaimPreview()
+            // A file from the peeked session goes with it; one from the sessions stays beside them.
+            if previewSessionID == peek.view.slot.sessionID { app.preview = nil } else if app.preview != nil, let id = previewSessionID { openSplit(with: id) }
+        }
         shortcuts.overlay = nil
         grid.takeBack(peek.view.slot)
         peek.view.removeFromSuperview()
@@ -479,7 +759,7 @@ extension AppDelegate: SessionActions {
         alert.messageText = Labels.closeTabQuestion
         alert.informativeText = "\(store.title(of: tab))\n\(Labels.closeTabDetail(count))"
         alert.addButton(withTitle: Labels.close)
-        alert.addButton(withTitle: Labels.cancel)
+        alert.addButton(withTitle: Labels.cancel).keyEquivalent = "\u{1b}"
         alert.beginSheetModal(for: window) { [store, grid] response in
             if response == .alertFirstButtonReturn { store.closeTab(tab.id) }
             grid.focusTerminal()
@@ -491,7 +771,7 @@ extension AppDelegate: SessionActions {
         alert.messageText = Labels.closeQuestion
         alert.informativeText = "\(store.title(of: sessionID))\n\(Labels.closeDetail)"
         alert.addButton(withTitle: Labels.close)
-        alert.addButton(withTitle: Labels.cancel)
+        alert.addButton(withTitle: Labels.cancel).keyEquivalent = "\u{1b}"
         alert.beginSheetModal(for: window) { [store, grid] response in
             if response == .alertFirstButtonReturn { store.close(sessionID) }
             grid.focusTerminal()

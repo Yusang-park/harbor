@@ -11,6 +11,13 @@ enum Labels {
     static var agent: String { pick("에이전트", "Agent") }
     static var emptySlot: String { pick("빈 칸", "Empty slot") }
     static var waiting: String { pick("대기", "Waiting") }
+    static var automationsShort: String { pick("자동화", "Automations") }
+    static var automationRunning: String { pick("실행 중", "Running") }
+    static var automationNext: String { pick("다음", "Next") }
+    static var automationNoneToday: String { pick("오늘 예정 없음", "Nothing scheduled today") }
+    static var automationDoneToday: String { pick("오늘 실행 완료", "Done for today") }
+    static func automationsToday(_ count: Int) -> String { pick("오늘 \(count)개", "\(count) today") }
+    static func automationResults(_ count: Int) -> String { pick("새 결과 \(count)", "\(count) new") }
     static var next: String { pick("다음", "next") }
     static var noneWaiting: String { pick("대기 중인 세션 없음", "No sessions waiting") }
     static var listening: String { pick("듣는 중", "Listening") }
@@ -85,6 +92,8 @@ enum Labels {
     static var fontSize: String { pick("글자 크기", "Font size") }
     static var sessionLimit: String { pick("한 탭에 모을 세션 수", "Sessions a tab collects") }
     static var moveToTab: String { pick("탭으로 이동", "Move to tab") }
+    static var recording: String { pick("녹음 중", "Recording") }
+    static var recordingEnd: String { pick("끝내기", "to stop") }
     static var voice: String { pick("음성 입력", "Dictation") }
     static var dictate: String { pick("말하기 시작 / 끝", "Start / stop speaking") }
     static var submitsDictation: String { pick("받아 적은 뒤 Enter", "Press Enter after dictation") }
@@ -126,9 +135,12 @@ enum Labels {
     static var restoreDetail: String { pick("단축키를 처음 상태로 되돌리기", "Put every shortcut back as it was") }
     static var shortcutInvalid: String { pick("⌘, ⌥, ⌃ 중 하나를 함께 누르세요. ⌘1–9와 ⌥1–9는 바꿀 수 없습니다.", "Hold ⌘, ⌥ or ⌃ as well. ⌘1–9 and ⌥1–9 cannot be changed.") }
 
-    static var automations: String { pick("오토메이션", "Automations") }
+    static var automations: String { pick("자동화", "Automations") }
     static var longTerm: String { pick("장기", "Long-term") }
     static var todo: String { pick("할 일", "Todos") }
+    static var toggleSidebar: String { pick("사이드바 열기·닫기", "Show or hide the sidebar") }
+    static var upNext: String { pick("다음", "Up next") }
+    static var switchTab: String { pick("탭", "Tab") }
     static let claude = "Claude"
     static let codex = "Codex"
     static let claudeCode = "Claude Code"
@@ -141,6 +153,7 @@ enum Labels {
     static var todoFields: String { pick("프로젝트 · 날짜", "project · day") }
     static var doing: String { pick("진행 중", "In progress") }
     static var markDoing: String { pick("진행 중 표시", "Mark in progress") }
+    static var stopDoing: String { pick("진행 중 해제", "Clear in progress") }
     static var toggleLongTerm: String { pick("장기로 보내기 / 빼기", "Move to long-term / back") }
     static var folder: String { pick("폴더", "Folder") }
     static var otherFolder: String { pick("다른 폴더…", "Other folder…") }
@@ -158,21 +171,38 @@ enum Labels {
     static var openSession: String { pick("세션 열기", "Open session") }
     static var runNow: String { pick("지금 실행", "Run now") }
     static var running: String { pick("실행 중", "Running") }
-    static var newAutomation: String { pick("새 오토메이션", "New automation") }
+    static var newAutomation: String { pick("새 자동화", "New automation") }
     static var editAutomation: String { pick("편집", "Edit") }
     static var delete: String { pick("삭제", "Delete") }
-    static var deleteQuestion: String { pick("이 오토메이션을 지울까요?", "Delete this automation?") }
+    static var deleteQuestion: String { pick("이 자동화를 지울까요?", "Delete this automation?") }
     static var deleteDetail: String { pick("지난 실행 기록도 함께 지워집니다.", "Its past runs are deleted too.") }
     static var result: String { pick("결과", "Result") }
     static var schedule: String { pick("일정", "Schedule") }
     static var lastRun: String { pick("마지막 실행", "Last run") }
     static var previousRuns: String { pick("이전 실행", "Earlier runs") }
     static var never: String { pick("아직 없음", "Not yet") }
-    static var noAutomations: String { pick("오토메이션이 없습니다. N을 눌러 추가하세요.", "No automations yet. Press N to add one.") }
+    static var noAutomations: String { pick("자동화가 없습니다. N을 눌러 추가하세요.", "No automations yet. Press N to add one.") }
     static var group: String { pick("분류", "Group") }
     static var time: String { pick("시각", "Time") }
     static var days: String { pick("요일", "Days") }
     static var everyDay: String { pick("매일", "Every day") }
+    static var repeats: String { pick("일정", "Runs") }
+    static var repeating: String { pick("반복", "Repeating") }
+    static var openInBrowser: String { pick("브라우저에서 열기", "Open in browser") }
+    static var iOSSimulator: String { pick("iOS 시뮬레이터", "iOS Simulator") }
+    static var noSimulator: String { pick("표시할 기기가 없습니다. iOS 시뮬레이터를 켜거나 Android 에뮬레이터를 만드세요.", "No device to show. Start an iOS Simulator or create an Android emulator first.") }
+    static var deviceStarting: String { pick("기기를 켜는 중입니다. 처음 켤 때는 30초쯤 걸립니다.", "Starting the device. The first start takes about 30 seconds.") }
+    static var emulatorNoControl: String { pick("이 에뮬레이터는 Harbor 밖에서 제어 포트(gRPC) 없이 켜져 있어 화면을 받을 수 없습니다. 끄기(⌘W)로 끈 뒤 이 탭을 다시 누르면 Harbor가 켭니다.", "This emulator was started outside Harbor without its control port (gRPC), so its screen cannot be shown. Turn it off (⌘W), then pick this tab again and Harbor starts it.") }
+    static var emulatorNotStarted: String { pick("에뮬레이터를 켜지 못했습니다. Android SDK와 Harbor의 Python 환경을 확인하세요.", "The emulator could not be started. Check the Android SDK and Harbor's Python environment.") }
+    static var simulatorNotShown: String { pick("이 시뮬레이터의 화면을 받지 못했습니다.", "This simulator's screen could not be shown.") }
+    static var turnOffDevice: String { pick("끄기", "Turn off") }
+    static var moveToPreviousTab: String { pick("세션을 이전 탭으로 옮기기", "Move session to previous tab") }
+    static var moveToNextTab: String { pick("세션을 다음 탭으로 옮기기", "Move session to next tab") }
+    static var showSimulator: String { pick("시뮬레이터 보기", "Show simulator") }
+    static var copied: String { pick("경로를 복사했습니다", "Path copied") }
+    static var once: String { pick("한 번", "Once") }
+    static var onceHint: String { pick("12/24, 내일", "12/24, tomorrow") }
+    static var toAutomation: String { pick("자동화로 넘기기", "Hand to automation") }
     static var instruction: String { pick("할 일 설명", "What to do") }
     static var instructionHint: String { pick("예: 앱스토어 심사 상태를 확인하고 바뀐 점만 알려줘", "Such as: check the App Store review status and tell me only what changed") }
     static var timeInvalid: String { pick("시각은 09:00처럼 적으세요.", "Write the time like 09:00.") }
@@ -191,7 +221,7 @@ enum Labels {
     static var language: String { pick("언어", "Language") }
     static var languageDetail: String { pick("화면 언어 (바꾸면 Harbor가 다시 열립니다)", "Screen language (Harbor opens again)") }
     static var claudeAccounts: String { pick("Claude 계정", "Claude accounts") }
-    static var accountDetail: String { pick("새로 여는 세션, 번역, 오토메이션, 사용량이 고른 계정을 씁니다. 열려 있는 세션은 그대로입니다.", "New sessions, translation, automations and usage use the chosen account. Open sessions keep theirs.") }
+    static var accountDetail: String { pick("새로 여는 세션, 번역, 자동화, 사용량이 고른 계정을 씁니다. 열려 있는 세션은 그대로입니다.", "New sessions, translation, automations and usage use the chosen account. Open sessions keep theirs.") }
     static var inUse: String { pick("사용 중", "In use") }
     static var use: String { pick("쓰기", "Use") }
     static var addAccount: String { pick("계정 추가", "Add account") }
@@ -206,9 +236,10 @@ enum Labels {
     static var openInFinder: String { pick("Finder에서 보기", "Show in Finder") }
     static var noProject: String { pick("프로젝트 없음", "No project") }
 
+    static func shortUsage(_ letter: String, _ window: UsageMeter.Window) -> String { window == .fiveHours ? letter : letter + pick("주", "w") }
     static func window(_ window: UsageMeter.Window) -> String { window == .fiveHours ? pick("5시간", "5h") : pick("주간", "week") }
     static func automationCount(_ count: Int, running: Int) -> String {
-        let total = pick("오토메이션 \(count)개", count == 1 ? "1 automation" : "\(count) automations")
+        let total = pick("자동화 \(count)개", count == 1 ? "1 automation" : "\(count) automations")
         return running > 0 ? total + pick(" · \(running)개 백그라운드 실행 중", " · \(running) running in the background") : total
     }
     static func longTermCount(_ count: Int) -> String { pick("장기 세션 \(count)개", count == 1 ? "1 long-term session" : "\(count) long-term sessions") }

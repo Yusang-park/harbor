@@ -76,6 +76,12 @@ enum Tmux {
         run(["display-message", "-p", "-t", "=" + session + ":", "#{pane_id}"]).output.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// Erases `erase` characters before the cursor, then types `text` as keys, not as a paste.
+    static func type(erasing erase: Int, _ text: String, into pane: String) {
+        if erase > 0 { run(["send-keys", "-t", pane, "-N", String(erase), "BSpace"]) }
+        if !text.isEmpty { run(["send-keys", "-t", pane, "-l", text]) }
+    }
+
     static func paste(_ text: String, into pane: String) -> Bool {
         let buffer = "harbor-voice"
         guard run(["load-buffer", "-b", buffer, "-"], input: text).succeeded else { return false }

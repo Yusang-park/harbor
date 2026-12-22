@@ -7,12 +7,15 @@ protocol SessionActions: AnyObject {
     func closeTab(_ tab: WorkTab)
     func rename(_ sessionID: String)
     func close(_ sessionID: String)
-    func setMode(_ mode: Mode)
+    func toggleSidebar()
     func openSettings()
 }
 
+/// The one top row: the sidebar button, the project tabs, usage and settings.
 struct TopBars: View {
-    static let height: CGFloat = 78
+    static let height: CGFloat = 40
+    /// Room for the window buttons, which full screen hides.
+    private static let windowButtonsWidth: CGFloat = 78
     @ObservedObject var app: AppState
     @ObservedObject var store: WorkspaceStore
     @ObservedObject var usage: UsageStore
@@ -29,28 +32,29 @@ struct TopBars: View {
     @State private var clickedTab: String?
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                ForEach(Mode.allCases, id: \.self) { mode in
-                    ModeItem(mode: mode, isSelected: app.mode == mode, badge: mode == .automations ? automations.unread.count : 0) {
-                        actions.setMode(mode)
-                    }
-                }
-                Spacer()
-                HStack(spacing: 22) { ForEach(usage.meters) { UsageGauge(meter: $0) } }.padding(.trailing, 20)
-                SettingsButton(keys: settings.shortcuts[.settings]?.label) { actions.openSettings() }
-            }
-            .padding(.leading, 84)
-            .frame(height: 40)
-            .background(Color.theme(\.deep))
-            secondRow.frame(height: 37)
-            HorizontalLine()
+        HStack(spacing: 0) {
+            IconButton(symbol: "sidebar.left", help: Labels.toggleSidebar + keys(.toggleSidebar), isOn: app.sidebar != nil) { actions.toggleSidebar() }
+            tabRow
+            HStack(spacing: 14) { ForEach(usage.meters) { UsageGauge(meter: $0) } }.padding(.horizontal, 12)
+            IconButton(symbol: "gearshape", help: Labels.settings + keys(.settings)) { actions.openSettings() }
         }
+        .padding(.leading, app.isFullScreen ? 0 : Self.windowButtonsWidth)
+        .frame(height: Self.height - 1)
+        // A gap a session or tab would go into is marked with a bar, as in a browser's tab row.
+        .overlay(alignment: .topLeading) {
+            if case .gap(let gap) = row.spot, let x = row.gapX(gap, tabs: store.tabs.map(\.id)) {
+                Color.theme(\.blue).frame(width: 3).offset(x: x - 1.5)
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .overlay(alignment: .bottom) { HorizontalLine() }
         .font(.mono(13))
         .foregroundStyle(Color.theme(\.text))
-        .background(Color.theme(\.background))
+        .background(Color.theme(\.deep))
         .coordinateSpace(name: TabFrames.space)
     }
+
+    private func keys(_ action: ShortcutAction) -> String { settings.shortcuts[action].map { "  " + $0.label } ?? "" }
 
     /// A click selects the tab; a second quick click on the same tab renames it.
     private func click(_ tab: WorkTab) {
@@ -76,53 +80,34 @@ struct TopBars: View {
             }
     }
 
-    @ViewBuilder private var secondRow: some View {
-        switch app.mode {
-        case .sessions:
-            HStack(spacing: 0) {
-                ForEach(Array(store.tabs.enumerated()), id: \.element.id) { index, tab in
-                    TabItem(title: store.title(of: tab), status: store.status(of: tab), number: index + 1,
-                            isSelected: tab.id == store.selectedTabID, isDropTarget: row.spot == .tab(tab.id),
-                            hasArrival: store.arrivedID.map(tab.layout.sessions.contains) == true,
-                            hasCursor: zone.place == .tabs(index)) { click(tab) }
-                        .contextMenu {
-                            Button(Labels.renameTab) { actions.renameTab(tab) }
-                            Button(Labels.closeTab) { actions.closeTab(tab) }
-                        }
-                        .offset(x: draggedTab == tab.id ? dragOffset : 0)
-                        .zIndex(draggedTab == tab.id ? 1 : 0)
-                        .gesture(tabDrag(tab))
-                        .background(GeometryReader { proxy in
-                            Color.clear.preference(key: TabFrames.self, value: [tab.id: proxy.frame(in: .named(TabFrames.space))])
-                        })
-                }
-                // While a session is dragged, the rest of the row takes it into a tab of its own.
-                ZStack(alignment: .leading) {
-                    Color.clear
-                    if row.draggedSession != nil {
-                        Text("+ \(Labels.newTab)").padding(.horizontal, 14).frame(maxHeight: .infinity)
-                            .foregroundStyle(Color.theme(row.spot == .gap(store.tabs.count) ? \.text : \.muted))
+    private var tabRow: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(store.tabs.enumerated()), id: \.element.id) { index, tab in
+                TabItem(title: store.title(of: tab), status: store.status(of: tab), number: index + 1,
+                        isSelected: tab.id == store.selectedTabID, isDropTarget: row.spot == .tab(tab.id),
+                        hasArrival: store.arrivedID.map(tab.layout.sessions.contains) == true,
+                        hasCursor: zone.place == .tabs(index)) { click(tab) }
+                    .contextMenu {
+                        // On the tab row (⌘⇧↑ from the top session), R renames and Delete closes.
+                        Button(Labels.renameTab + "  R") { actions.renameTab(tab) }
+                        Button(Labels.closeTab + "  Delete") { actions.closeTab(tab) }
                     }
+                    .offset(x: draggedTab == tab.id ? dragOffset : 0)
+                    .zIndex(draggedTab == tab.id ? 1 : 0)
+                    .gesture(tabDrag(tab))
+                    .background(GeometryReader { proxy in
+                        Color.clear.preference(key: TabFrames.self, value: [tab.id: proxy.frame(in: .named(TabFrames.space))])
+                    })
+            }
+            // While a session is dragged, the rest of the row takes it into a tab of its own.
+            ZStack(alignment: .leading) {
+                Color.clear
+                if row.draggedSession != nil {
+                    Text("+ \(Labels.newTab)").padding(.horizontal, 14).frame(maxHeight: .infinity)
+                        .foregroundStyle(Color.theme(row.spot == .gap(store.tabs.count) ? \.text : \.muted))
                 }
             }
-            .onPreferenceChange(TabFrames.self) { row.frames = $0 }
-            // A gap a session or tab would go into is marked with a bar, as in a browser's tab row.
-            .overlay(alignment: .topLeading) {
-                if case .gap(let gap) = row.spot, let x = row.gapX(gap, tabs: store.tabs.map(\.id)) {
-                    Color.theme(\.blue).frame(width: 3).offset(x: x - 1.5)
-                }
-            }
-        case .automations:
-            HintBar(title: Labels.automationCount(automations.automations.count, running: automations.running.count),
-                    hints: [("↑↓", Labels.move), ("Enter", Labels.openSession), ("R", Labels.runNow), ("X", Labels.dismiss),
-                            ("N", Labels.newAutomation), ("E", Labels.editAutomation), ("Delete", Labels.delete)])
-        case .longTerm:
-            HintBar(title: Labels.longTermCount(store.longTerm.count),
-                    hints: [("↑↓", Labels.move), ("Enter", Labels.openSession), ("⌘L", Labels.sendBack)])
-        case .todo:
-            HintBar(title: Labels.todoCount(todos.items.count),
-                    hints: [("←→↑↓", Labels.move), ("Space", Labels.done), ("P", Labels.markDoing), ("Enter", Labels.editTodo),
-                            ("S", Labels.startSession), ("⌘N", Labels.add)])
         }
+        .onPreferenceChange(TabFrames.self) { row.frames = $0 }
     }
 }

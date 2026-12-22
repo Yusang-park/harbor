@@ -13,7 +13,21 @@ final class PeekView: NSView, KeyOverlay {
     private let onGoToTab: () -> Void
     private let onEndSession: () -> Void
     var onToggleLongTerm: () -> Void = {}
+    /// The focus key to the right, into the file beside the session.
+    var onFocusRight: () -> Bool = { false }
     private let panel = NSView()
+    private static let sideShare: CGFloat = 0.45
+    /// A file opened from this session, shown in the panel beside it rather than behind the panel.
+    var side: NSView? {
+        didSet {
+            if let oldValue, oldValue !== side, oldValue.superview === panel { oldValue.removeFromSuperview() }
+            if let side {
+                panel.addSubview(side)
+                side.isHidden = false
+            }
+            needsLayout = true
+        }
+    }
     private let footer: NSHostingView<PeekFooter>
 
     init(slot: SlotView, store: WorkspaceStore, settings: SettingsStore, onClose: @escaping () -> Void, onGoToTab: @escaping () -> Void,
@@ -54,7 +68,10 @@ final class PeekView: NSView, KeyOverlay {
         panel.frame = NSRect(x: (bounds.width - size.width) / 2, y: 40, width: size.width, height: size.height).integral
         let inner = panel.bounds.insetBy(dx: 1, dy: 1)
         footer.frame = NSRect(x: inner.minX, y: inner.minY, width: inner.width, height: Self.footerHeight)
+        let sideWidth = side == nil ? 0 : (inner.width * Self.sideShare).rounded()
+        // The file lies over the session, which keeps its width and so its scroll.
         slot.frame = NSRect(x: inner.minX, y: footer.frame.maxY, width: inner.width, height: inner.height - Self.footerHeight)
+        side?.frame = NSRect(x: inner.maxX - sideWidth, y: footer.frame.maxY, width: sideWidth, height: inner.height - Self.footerHeight)
     }
 
     /// A click beside the panel closes it.
@@ -77,6 +94,7 @@ final class PeekView: NSView, KeyOverlay {
             store.dismissWaiting(slot.sessionID)
             onClose()
         case settings.shortcuts[.toggleLongTerm]: onToggleLongTerm()
+        case settings.shortcuts[.focusRight]: return onFocusRight()
         case Shortcut(36, .command): onGoToTab()
         case Shortcut(53, []) where !agentNeedsEscape: onClose()
         default: return false

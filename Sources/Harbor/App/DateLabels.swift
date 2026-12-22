@@ -14,6 +14,7 @@ extension Labels {
 
     static func schedule(_ schedule: Schedule) -> String {
         let time = String(format: "%02d:%02d", schedule.hour, schedule.minute)
+        if let once = schedule.onceTime() { return "\(day(once)) \(time) · \(Labels.once)" }
         guard !schedule.weekdays.isEmpty, schedule.weekdays.count < 7 else { return "\(everyDay) \(time)" }
         let names = schedule.weekdays.sorted { ($0 + 5) % 7 < ($1 + 5) % 7 }.map { weekdayNames[$0 - 1] }
         return names.count == 1 ? pick("\(names[0])요일 \(time)", "\(names[0]) \(time)") : "\(names.joined(separator: "·")) \(time)"

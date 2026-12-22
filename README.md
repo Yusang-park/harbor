@@ -33,10 +33,8 @@ It is made for one person running a dozen agents at once. Sessions sort into pro
 - [Sessions](#sessions)
 - [Waiting sessions](#waiting-sessions)
 - [New session window](#new-session-window)
-- [File preview](#file-preview)
-- [Automations](#automations)
-- [Long-term sessions](#long-term-sessions)
-- [Todos](#todos)
+- [Files, web pages and phones](#files-web-pages-and-phones)
+- [Sidebar](#sidebar)
 - [Dictation and translation](#dictation-and-translation)
 - [Settings and shortcuts](#settings-and-shortcuts)
 - [Build](#build)
@@ -44,7 +42,7 @@ It is made for one person running a dozen agents at once. Sessions sort into pro
 
 ## Sessions
 
-The top row switches between four screens: Sessions `⌘F1`, Automations `⌘F2`, Long-term `⌘F3` and Todos `⌘F4`. Claude and Codex usage is shown on the right.
+Sessions fill the window. The sidebar on the left holds todos, automations and long-term sessions, and Claude and Codex usage is shown at the top right.
 
 - **Columns that share the width.** One session fills the tab, and each new one adds a column, up to five, all of equal width. `⇧⌘D` cuts a column in two, so a tab holds up to ten sessions. When a session closes, the rest widen to fill the space.
 - **A tab for each project.** When Claude Code or Codex starts in a session, the session moves to its project's tab, and a full tab gets a second one for the same project. The number of sessions per tab is set in Settings.
@@ -57,9 +55,9 @@ The top row switches between four screens: Sessions `⌘F1`, Automations `⌘F2`
 
 ![A finished session opened as a panel above the tab](docs/images/en/waiting.png)
 
-Sessions that have finished or need an answer wait in a bar at the bottom, marked by color: red needs an answer, green has finished and blue is an automation report. `⌘J` opens the next one and `⌥1`–`⌥9` open one by number. A waiting session opens in a panel above the current tab, where it can be answered, dismissed with `⌘D`, closed with `⌘W` or followed to its tab with `⌘Enter`.
+Sessions that have finished or need an answer wait in a bar at the bottom, marked by color: red needs an answer, green has finished and blue is an automation report. `⌘J` opens the next one and `⌥1`–`⌥9` open one by number. A waiting session opens in a panel above the current tab, where it can be answered, dismissed with `⌘D`, closed with `⌘W` or followed to its tab with `⌘Enter`. The right end of the bar shows the automation running now or the next one today.
 
-`⌘⇧` and an arrow move between sessions, as in Ghostty. Past the top session they reach the tab row, past the bottom one the waiting bar, where Enter opens the item under the cursor.
+Every control can be reached by keyboard. `⌘⇧` and an arrow move between sessions, as in Ghostty. Past the top session they reach the tab row, where `Enter` opens a tab, `R` renames it and `Delete` closes it. Past the bottom one they reach the waiting bar, where `Enter` opens the item under the cursor and `Delete` dismisses it; past its last item is the automation cell. `⌃⌘←` and `⌃⌘→` move the focused session to the previous or next tab. Right-click menus list each item's key.
 
 ## New session window
 
@@ -67,39 +65,43 @@ Sessions that have finished or need an answer wait in a bar at the bottom, marke
 
 `⌃Space` opens it anywhere in Harbor, and so does clicking an empty slot. The window takes the first message and images pasted with `⌃V`, and `Tab` moves on to the folder and the agent: Claude Code, Codex or a plain terminal.
 
-## File preview
+## Files, web pages and phones
 
 ![An image path clicked in a session, shown beside the sessions](docs/images/en/preview.png)
 
-Clicking a file path in a session shows the file on the right in Quick Look. Paths can be absolute, start with `~/` or be relative to the session's folder, and may end in `:line`. Clicking the path again, or ×, closes it.
+The pane on the right of a session shows one of three things. `⌘⇧→` moves into it, `⌘⇧←` back to the session, and `Esc` closes it.
 
-## Automations
+- **Files.** Clicking a file path shows the file in Quick Look. Paths can be absolute, start with `~/` or be relative to the session's folder, and may end in `:line`. Programs and other binaries are not opened. A path the agent cut short with "…", or one whose file no longer exists, is copied on click. `⌘O` shows the file in Finder.
+- **Web pages.** Clicking a web address opens the page in the same pane: `https://…`, `localhost:3000`, or a bare domain such as `example.com`, even with a Korean particle after it. `⌘R` reloads the page and `⌘O` opens it in the browser.
+- **Phones.** `⌘I` shows a running iOS Simulator or Android emulator. Clicks and drags become touches and typing goes to the device. Tabs above the screen list every running iOS Simulator and every Android emulator on the Mac; `⌘⇧←` and `⌘⇧→` move between them, and picking an emulator that is off starts it without a window. `⌘W` turns the phone off.
+  - iOS frames come from the simulator's own screen surface through Xcode's private CoreSimulator and SimulatorKit frameworks, so a new Xcode may need changes.
+  - Android frames come from the emulator's gRPC control service through a small Python bridge, and need a Python environment with `grpcio` and `grpcio-tools` at `~/Library/Application Support/Harbor/android/.venv`. An emulator started elsewhere without `-grpc` cannot be shown: turn it off with `⌘W` and Harbor starts it again with the port.
 
-![The automations screen, grouped by purpose, with the latest report on the right](docs/images/en/automations.png)
+## Sidebar
 
-An automation runs `claude -p` in its folder at a set time on chosen weekdays. It runs in the background and only reads and reports: it never changes files, publishes or sends anything. The first line of a report is its result, and new reports appear among the waiting sessions.
+`F1` opens the todos, `F2` the automations and `F3` the long-term sessions; the same key closes the sidebar again, and `⌘B` shows or hides it. With the sidebar open, `⌘⇧↑` from the first row reaches its tab row, where `⌘⇧←` and `⌘⇧→` move between tabs and `Enter` or `⌘⇧↓` goes back to the list.
 
-`Enter` continues a run's conversation in a new session, `R` runs an automation now and `N` adds one. A run missed while the Mac was asleep happens once when it wakes.
+### Todos
 
-## Long-term sessions
-
-![The Long-term screen listing a session that keeps running](docs/images/en/long-term.png)
-
-For work that runs for days, `⌘L` moves a session from its tab to the Long-term screen. It keeps running and still appears among the waiting sessions. `Enter` opens it in a panel, and `⌘L` moves it back to a tab.
-
-## Todos
-
-![The todo board with a column per project and a column of dated todos](docs/images/en/todos.png)
-
-Harbor keeps its own todo list on the Mac. Each project has a column, and the Scheduled column on the right lists dated todos in order, along with automations due within a week. `Space` completes a todo, `P` marks it in progress, `Enter` edits it and `S` starts a session from it.
+Harbor keeps its own todo list on the Mac, in the order to work through: work in progress first, then by day. `Space` completes a todo, `P` marks it in progress, `Enter` edits it, `S` starts a session from it and `A` hands it to an automation.
 
 ![Adding a todo with ⌘N: text, project and a day](docs/images/en/quick-todo.png)
 
 `⌘N` adds a todo from anywhere, with text, dictation or pasted images, a project and an optional day such as `12/24`, `2027-02-03`, `오늘` (today) or `내일` (tomorrow).
 
+### Automations
+
+An automation runs `claude -p` in its folder at a set time, either on chosen weekdays or once on a given day. It runs in the background and only reads and reports: it never changes files, publishes or sends anything. The first line of a report is its result, and new reports appear among the waiting sessions. A one-time automation leaves the list the day after its report is read.
+
+`Enter` continues a run's conversation in a new session, `R` runs an automation now, `N` adds one, `E` edits it and `Delete` removes it. A run missed while the Mac was asleep happens once when it wakes.
+
+### Long-term sessions
+
+For work that runs for days, `⌘L` moves a session from its tab to the long-term list. It keeps running and still appears among the waiting sessions. `Enter` opens it in a panel, and `⌘L` moves it back to a tab.
+
 ## Dictation and translation
 
-- **Dictation, `` ` `` in any app.** The session that has the cursor when speaking starts turns green and receives the text, even if the cursor moves on. [Qwen3-ASR 1.7B](https://huggingface.co/mlx-community/Qwen3-ASR-1.7B-8bit) runs on the Mac through MLX, so no audio leaves it. The model (about 2.5 GB) loads when speaking starts and is unloaded after 20 minutes without use, unless Settings keep it loaded. While a Harbor window is open, the text goes into its text field.
+- **Dictation, `` ` `` in any app.** A chime and a badge at the bottom of the screen mark the start, and `` ` `` again ends it. The session that has the cursor when speaking starts turns green and receives the text, even if the cursor moves on. The words appear in the session as they are spoken, are corrected when speaking ends, and are erased if `Esc` cancels. [Qwen3-ASR 1.7B](https://huggingface.co/mlx-community/Qwen3-ASR-1.7B-8bit) runs on the Mac through MLX, so no audio leaves it. The model (about 2.5 GB) loads when speaking starts and is unloaded after 20 minutes without use, unless Settings keep it loaded. While a Harbor window is open, the text goes into its text field.
 - **Translate or rewrite, `⇧Tab`.** Selected text goes to Claude Code (Sonnet by default) to be translated or rewritten. macOS's built-in translation is never used.
 
 ## Settings and shortcuts
@@ -120,7 +122,9 @@ Harbor keeps its own todo list on the Mac. Each project has a column, and the Sc
 | Next waiting session | `⌘J` |
 | Dismiss the open waiting session | `⌘D` |
 | Open a waiting session by number | `⌥1`–`⌥9` |
-| Screens | `⌘F1` Sessions · `⌘F2` Automations · `⌘F3` Long-term · `⌘F4` Todos |
+| Move session to previous / next tab | `⌃⌘←` / `⌃⌘→` |
+| Sidebar | `F1` Todos · `F2` Automations · `F3` Long-term · `⌘B` show or hide |
+| Show a phone | `⌘I` |
 | Add todo | `⌘N` |
 | Translate selection | `⇧Tab` |
 | Dictation | `` ` `` |

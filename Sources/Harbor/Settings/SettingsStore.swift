@@ -10,13 +10,15 @@ enum AssistantModel: String, Codable, CaseIterable {
 @MainActor
 final class SettingsStore: ObservableObject {
     private struct Entry: Codable { let action: ShortcutAction; let shortcut: Shortcut? }
-    private struct Saved: Codable { let assistantModel: AssistantModel; let shortcuts: [Entry]; let sessionLimit: Int?; let submitsDictation: Bool?; let keepsVoiceModel: Bool?; let language: Language?; let fontSize: Double?; let voiceModel: VoiceModel? }
+    private struct Saved: Codable { let assistantModel: AssistantModel; let shortcuts: [Entry]; let sessionLimit: Int?; let submitsDictation: Bool?; let keepsVoiceModel: Bool?; let language: Language?; let fontSize: Double?; let voiceModel: VoiceModel?; let sidebarWidth: Double? }
     static let sessionLimits = 1...(TabLayout.columnCount * 2)
 
     @Published private(set) var assistantModel = AssistantModel.sonnet
     @Published private(set) var submitsDictation = true
     @Published private(set) var keepsVoiceModel = false
     @Published private(set) var voiceModel = VoiceModel.qwen3Large
+    /// How wide the sidebar opens, as last dragged or changed with ⌘+ and ⌘−.
+    private(set) var sidebarWidth = SidebarSize.standard
     @Published private(set) var language = Language.system
     var onLanguageChange: () -> Void = {}
     var onVoiceModelChange: () -> Void = {}
@@ -44,6 +46,7 @@ final class SettingsStore: ObservableObject {
             if let chosen = saved.voiceModel { voiceModel = chosen }
             if let chosen = saved.language { language = chosen }
             fontSize = saved.fontSize
+            if let width = saved.sidebarWidth { sidebarWidth = SidebarSize.clamp(width) }
             for entry in saved.shortcuts { shortcuts[entry.action] = entry.shortcut }
         } catch { NSLog("Harbor could not read the settings: \(error)") }
     }
@@ -57,6 +60,11 @@ final class SettingsStore: ObservableObject {
 
     func setSubmitsDictation(_ value: Bool) {
         submitsDictation = value
+        save()
+    }
+
+    func setSidebarWidth(_ value: Double) {
+        sidebarWidth = SidebarSize.clamp(value)
         save()
     }
 
@@ -112,7 +120,7 @@ final class SettingsStore: ObservableObject {
 
     private func save() {
         let entries = ShortcutAction.allCases.map { Entry(action: $0, shortcut: shortcuts[$0]) }
-        do { try JSONEncoder().encode(Saved(assistantModel: assistantModel, shortcuts: entries, sessionLimit: sessionLimit, submitsDictation: submitsDictation, keepsVoiceModel: keepsVoiceModel, language: language, fontSize: fontSize, voiceModel: voiceModel)).write(to: Paths.settings, options: .atomic) }
+        do { try JSONEncoder().encode(Saved(assistantModel: assistantModel, shortcuts: entries, sessionLimit: sessionLimit, submitsDictation: submitsDictation, keepsVoiceModel: keepsVoiceModel, language: language, fontSize: fontSize, voiceModel: voiceModel, sidebarWidth: sidebarWidth)).write(to: Paths.settings, options: .atomic) }
         catch { NSLog("Harbor could not save the settings: \(error)") }
     }
 }

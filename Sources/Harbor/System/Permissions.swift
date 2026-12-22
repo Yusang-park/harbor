@@ -9,8 +9,13 @@ final class Permissions: ObservableObject {
 
     @Published private(set) var granted: Set<Kind> = []
 
-    /// A file only Full Disk Access can read. Reading it fails quietly, without a prompt.
-    private static let protectedFile = URL.libraryDirectory.appending(path: "Application Support/com.apple.TCC/TCC.db")
+    /// Files only Full Disk Access can read. Reading one fails quietly, without a prompt.
+    /// Each macOS keeps a different set, so the first that exists answers.
+    private static let protectedFiles = [
+        URL(filePath: "/Library/Application Support/com.apple.TCC/TCC.db"),
+        URL.libraryDirectory.appending(path: "Application Support/com.apple.TCC/TCC.db"),
+        URL.libraryDirectory.appending(path: "Safari/Bookmarks.plist"),
+    ]
     private static let fullDiskPane = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!
     private static let microphonePane = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!
 
@@ -20,7 +25,8 @@ final class Permissions: ObservableObject {
 
     func refresh() {
         var now: Set<Kind> = []
-        if (try? FileHandle(forReadingFrom: Self.protectedFile))?.closeFile() != nil { now.insert(.fullDisk) }
+        if let file = Self.protectedFiles.first(where: { FileManager.default.fileExists(atPath: $0.path) }),
+           (try? FileHandle(forReadingFrom: file))?.closeFile() != nil { now.insert(.fullDisk) }
         if AVCaptureDevice.authorizationStatus(for: .audio) == .authorized { now.insert(.microphone) }
         if now != granted { granted = now }
     }

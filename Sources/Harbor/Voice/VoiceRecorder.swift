@@ -7,6 +7,12 @@ final class VoiceRecorder {
     private let lock = NSLock()
     private var samples: [Float] = []
 
+    /// Reaching the microphone the first time takes a moment, so it is done once at launch. The microphone stays off.
+    func warmUp() {
+        _ = engine.inputNode.outputFormat(forBus: 0)
+        engine.prepare()
+    }
+
     func start() throws {
         samples = []
         let input = engine.inputNode
@@ -27,16 +33,29 @@ final class VoiceRecorder {
         let recorded = samples
         samples = []
         lock.unlock()
+        return try Self.write(recorded)
+    }
+
+    /// What was heard so far, in a WAV file, while recording goes on. Nil until `shortest` seconds were heard.
+    func soFar(shortest: Double) throws -> (url: URL, seconds: Double)? {
+        lock.lock()
+        let recorded = samples
+        lock.unlock()
+        guard Double(recorded.count) / Self.format.sampleRate >= shortest else { return nil }
+        return try Self.write(recorded)
+    }
+
+    private static func write(_ recorded: [Float]) throws -> (url: URL, seconds: Double)? {
         guard !recorded.isEmpty else { return nil }
         let url = FileManager.default.temporaryDirectory.appending(path: "harbor-voice-\(UUID().uuidString).wav")
-        let buffer = AVAudioPCMBuffer(pcmFormat: Self.format, frameCapacity: AVAudioFrameCount(recorded.count))!
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(recorded.count))!
         buffer.frameLength = buffer.frameCapacity
         recorded.withUnsafeBufferPointer { buffer.floatChannelData![0].update(from: $0.baseAddress!, count: recorded.count) }
         let file = try AVAudioFile(forWriting: url, settings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16_000,
                                                               AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16],
                                    commonFormat: .pcmFormatFloat32, interleaved: false)
         try file.write(from: buffer)
-        return (url, Double(recorded.count) / Self.format.sampleRate)
+        return (url, Double(recorded.count) / format.sampleRate)
     }
 
     func cancel() {

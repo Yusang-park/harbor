@@ -12,8 +12,14 @@ final class SurfaceView: NSView {
     var onWordClick: (String) -> Void = { _ in }
     /// Whether a word names a file, so it is underlined under the pointer.
     var namesFile: (String) -> Bool = { _ in false }
+    /// The path a click copies, for a path that opens no file: one the agent cut short with "…",
+    /// read whole from its record, or one whose file is gone.
+    var pathToCopy: (String) -> String? = { _ in nil }
+    var onCopied: (String) -> Void = { _ in }
+    /// The address of a link the program marked, while the pointer is on it.
+    var markedLink: String? { didSet { if markedLink != oldValue, markedLink != nil { NSCursor.pointingHand.set() } } }
     /// The file name under the pointer, in this view's coordinates, or nil when there is none.
-    var onLinkHover: (NSRect?) -> Void = { _ in }
+    var onLinkHover: ([NSRect]) -> Void = { _ in }
     /// The last word under the pointer and whether it names a file, so a file is looked up once per word.
     private var hoveredWord: (text: String, isFile: Bool)?
     private(set) var surface: ghostty_surface_t?
@@ -62,6 +68,29 @@ final class SurfaceView: NSView {
         guard let surface else { return }
         self.surface = nil
         ghostty_surface_free(surface)
+    }
+
+    /// Keeps the picture on screen for a moment while the terminal changes size, so the clearing and redrawing
+    /// that tmux and the agent do on a resize is not seen.
+    func holdPicture(for seconds: TimeInterval) {
+        guard let layer, let contents = layer.contents else { return }
+        let still = CALayer()
+        still.contents = contents
+        still.contentsGravity = .topLeft
+        still.contentsScale = layer.contentsScale
+        still.backgroundColor = Theme.current.background.cgColor
+        still.frame = layer.bounds
+        still.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.addSublayer(still)
+        CATransaction.commit()
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            still.removeFromSuperlayer()
+            CATransaction.commit()
+        }
     }
 
     func setVisible(_ visible: Bool) {
@@ -122,7 +151,7 @@ final class SurfaceView: NSView {
     // MARK: Keyboard
 
     override func keyDown(with event: NSEvent) {
-        onLinkHover(nil)
+        onLinkHover([])
         guard let surface else { return }
         let wanted = GhosttyInput.flags(ghostty_surface_key_translation_mods(surface, GhosttyInput.mods(event.modifierFlags)))
         var translationMods = event.modifierFlags
@@ -181,6 +210,8 @@ final class SurfaceView: NSView {
             key.text = text
             return ghostty_surface_key_is_binding(surface, key, &flags)
         }
+        // ⌃V, the agents' own key for an image, takes the same way as ⌘V.
+        if event.keyCode == 9, event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .control, pasteImage() { return true }
         if isBinding {
             let isPaste = event.keyCode == 9 && event.modifierFlags.contains(.command)
             if !(isPaste && pasteImage()) { keyDown(with: event) }
@@ -249,9 +280,12 @@ final class SurfaceView: NSView {
     @objc func paste(_ sender: Any?) { if !pasteImage() { perform(binding: "paste_from_clipboard") } }
 
     /// Claude Code reads images from the clipboard itself when it receives Control+V.
+    /// An image on the clipboard goes in as the path of a file Harbor saves it to. Claude Code and Codex take a pasted
+    /// image path as an attachment at once; asking them to read the clipboard themselves often failed on the first try.
     private func pasteImage() -> Bool {
-        guard Clipboard.holdsOnlyImage else { return false }
-        Tmux.run(["send-keys", "-t", "=" + sessionID + ":", "C-v"])
+        guard let surface, Clipboard.holdsOnlyImage, let url = Attachments.saveClipboardImage() else { return false }
+        let text = url.path.replacingOccurrences(of: " ", with: "\\ ")
+        text.withCString { ghostty_surface_paste_text(surface, $0, UInt(text.utf8.count)) }
         return true
     }
 
@@ -316,6 +350,23 @@ final class SurfaceView: NSView {
         case .pressed where bringsHarborForward: break
         case .pressed(let start):
             clearSelection()
+            // A marked web link opens beside the session, whatever text it shows.
+            if let marked = markedLink, WebLink.url(marked) != nil {
+                leftButton = .up
+                return onWordClick(marked)
+            }
+            // A click on a file opens it in Harbor and stops here: passed on, Claude Code would open its own viewer too.
+            if let link = linkUnderMouse(), namesFile(link.text) {
+                leftButton = .up
+                return onWordClick(link.text)
+            }
+            // A path cut short on screen is copied whole: it cannot be read or selected from the screen.
+            if let link = linkUnderMouse(), let full = pathToCopy(link.text) {
+                leftButton = .up
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(full, forType: .string)
+                return onCopied(full)
+            }
             // Links open only when the click does not go to the program.
             let extra: NSEvent.ModifierFlags = event.modifierFlags.contains(.command) ? .shift : []
             button(start, GHOSTTY_MOUSE_PRESS, GHOSTTY_MOUSE_LEFT, adding: extra)
@@ -327,30 +378,69 @@ final class SurfaceView: NSView {
 
     /// The path at the last mouse position, read whole from its line, and where it sits in the view.
     /// Ghostty's own word stops at "/" and "-", so it only says where to look.
-    private func linkUnderMouse() -> (text: String, rect: NSRect)? {
+    /// The file path under the pointer and the spans to underline. A long path the agent broke over several lines,
+    /// carrying on at the indent of the next, is read whole.
+    private func linkUnderMouse() -> (text: String, rects: [NSRect])? {
         guard let surface, cellSize.width > 0, cellSize.height > 0 else { return nil }
         var text = ghostty_text_s()
         guard ghostty_surface_quicklook_word(surface, &text) else { return nil }
         let word = String(decoding: UnsafeRawBufferPointer(start: text.text, count: Int(text.text_len)), as: UTF8.self)
-        let left = text.tl_px_x, top = text.tl_px_y
+        // tl_px_y is the word's baseline, padding included; the offset counts cells from the top left, row by row.
+        let left = text.tl_px_x, baseline = text.tl_px_y, offset = Int(text.offset_start)
         ghostty_surface_free_text(surface, &text)
-        guard !word.isEmpty else { return nil }
-        // The padding is less than a cell, so whole cells give the word's row and column.
-        let row = Int(top / cellSize.height), column = Int(left / cellSize.width)
+        let size = ghostty_surface_size(surface)
+        let columns = Int(size.columns), rows = Int(size.rows)
+        guard !word.isEmpty, columns > 0 else { return nil }
+        let row = offset / columns, column = offset % columns
         let padding = left - CGFloat(column) * cellSize.width
-        let lastColumn = max(Int(bounds.width / cellSize.width) - 1, 0)
+        guard let line = readRow(row, columns: columns), let token = PathToken.around(word, near: column, in: line) else { return nil }
+        var pieces = [LinkPiece(row: row, text: token.text, column: token.column)]
+        var hovered = 0
+        // Up to three lines on either side, while each piece runs to the right edge and the next starts at an indent.
+        while hovered < 3, pieces[0].row > 0, PathToken.isIndent(of: readRow(pieces[0].row, columns: columns) ?? "", before: pieces[0].column),
+              let above = readRow(pieces[0].row - 1, columns: columns), let last = PathToken.last(in: above) {
+            let piece = LinkPiece(row: pieces[0].row - 1, text: last.text, column: last.column)
+            guard piece.reachesEnd(of: columns) else { break }
+            pieces.insert(piece, at: 0)
+            hovered += 1
+        }
+        while pieces.count - hovered < 4, let bottom = pieces.last, bottom.row + 1 < rows, bottom.reachesEnd(of: columns),
+              let below = readRow(bottom.row + 1, columns: columns), let first = PathToken.first(in: below) {
+            pieces.append(LinkPiece(row: bottom.row + 1, text: first.text, column: first.column))
+        }
+        // The longest run of lines through the hovered one that names a file: the next line may be ordinary text.
+        var used = pieces[hovered...hovered]
+        if pieces.count > 1 {
+            search: for length in stride(from: pieces.count, to: 1, by: -1) {
+                for start in max(0, hovered - length + 1)...hovered where start + length <= pieces.count {
+                    let range = pieces[start..<start + length]
+                    if namesFile(range.map(\.text).joined()) { used = range; break search }
+                }
+            }
+        }
+        // Two points tall from each baseline down: the underline is drawn along its bottom edge.
+        let rects = used.map { piece -> NSRect in
+            NSRect(x: padding + CGFloat(piece.column) * cellSize.width, y: bounds.height - baseline - CGFloat(piece.row - row) * cellSize.height - 2,
+                   width: CGFloat(PathToken.columns(piece.text)) * cellSize.width, height: 2)
+        }
+        return (used.map(\.text).joined(), Array(rects))
+    }
+
+    private struct LinkPiece {
+        let row: Int, text: String, column: Int
+        func reachesEnd(of columns: Int) -> Bool { column + PathToken.columns(text) >= columns - 1 }
+    }
+
+    private func readRow(_ row: Int, columns: Int) -> String? {
+        guard let surface else { return nil }
         let line = ghostty_selection_s(
             top_left: ghostty_point_s(tag: GHOSTTY_POINT_VIEWPORT, coord: GHOSTTY_POINT_COORD_EXACT, x: 0, y: UInt32(row)),
-            bottom_right: ghostty_point_s(tag: GHOSTTY_POINT_VIEWPORT, coord: GHOSTTY_POINT_COORD_EXACT, x: UInt32(lastColumn), y: UInt32(row)),
+            bottom_right: ghostty_point_s(tag: GHOSTTY_POINT_VIEWPORT, coord: GHOSTTY_POINT_COORD_EXACT, x: UInt32(columns - 1), y: UInt32(row)),
             rectangle: false)
-        var lineText = ghostty_text_s()
-        guard ghostty_surface_read_text(surface, line, &lineText) else { return nil }
-        let lineString = String(decoding: UnsafeRawBufferPointer(start: lineText.text, count: Int(lineText.text_len)), as: UTF8.self)
-        ghostty_surface_free_text(surface, &lineText)
-        guard let token = PathToken.around(word, near: column, in: lineString) else { return nil }
-        let rect = NSRect(x: padding + CGFloat(token.column) * cellSize.width, y: bounds.height - top - cellSize.height,
-                          width: CGFloat(PathToken.columns(token.text)) * cellSize.width, height: cellSize.height)
-        return (token.text, rect)
+        var text = ghostty_text_s()
+        guard ghostty_surface_read_text(surface, line, &text) else { return nil }
+        defer { ghostty_surface_free_text(surface, &text) }
+        return String(decoding: UnsafeRawBufferPointer(start: text.text, count: Int(text.text_len)), as: UTF8.self)
     }
 
     private func startSelecting(at event: NSEvent) {
@@ -390,16 +480,64 @@ final class SurfaceView: NSView {
     override func otherMouseDown(with event: NSEvent) { button(event, GHOSTTY_MOUSE_PRESS, GHOSTTY_MOUSE_MIDDLE) }
     override func otherMouseUp(with event: NSEvent) { button(event, GHOSTTY_MOUSE_RELEASE, GHOSTTY_MOUSE_MIDDLE) }
     override func mouseMoved(with event: NSEvent) {
+        // The file preview may lie over this terminal; the pointer over it is not the terminal's.
+        let point = window?.contentView.map { $0.convert(event.locationInWindow, from: nil) }
+        // The pointer over it is not the terminal's: the underline goes, and the cursor is left to the view it is over.
+        guard let point, window?.contentView?.hitTest(point)?.isDescendant(of: self) == true else { return leaveText() }
+        hasPointer = true
         position(event)
         showLinkUnderMouse()
     }
 
-    override func mouseExited(with event: NSEvent) { onLinkHover(nil) }
+    override func mouseExited(with event: NSEvent) { leaveText() }
+
+    /// Whether the pointer is on this terminal's text, so the I-beam it set is its own to take back.
+    private var hasPointer = false
+
+    /// The I-beam set over the text stays until something sets another cursor, and most of Harbor sets none:
+    /// so leaving the text gives the arrow back. A page lying over the terminal sets its own cursor after this.
+    private func leaveText() {
+        leaveLink()
+        guard hasPointer else { return }
+        hasPointer = false
+        NSCursor.arrow.set()
+    }
+
+    private func leaveLink() {
+        onLinkHover([])
+        guard !linkRects.isEmpty else { return }
+        linkRects = []
+        window?.invalidateCursorRects(for: self)
+    }
 
     private func showLinkUnderMouse() {
-        guard let link = linkUnderMouse() else { return onLinkHover(nil) }
-        if hoveredWord?.text != link.text { hoveredWord = (link.text, namesFile(link.text)) }
-        onLinkHover(hoveredWord?.isFile == true ? link.rect : nil)
+        guard let link = linkUnderMouse() else { return showLink([]) }
+        if hoveredWord?.text != link.text {
+            hoveredWord = (link.text, namesFile(link.text) || pathToCopy(link.text) != nil)
+        }
+        showLink(hoveredWord?.isFile == true ? link.rects : [])
+    }
+
+    /// Underlines a file under the pointer and turns the pointer into a hand, as a link does in a browser.
+    /// The hand is kept in cursor rects over the link only: AppKit resets a cursor that was only set whenever the views
+    /// change, as they do when the underline is drawn. The rest of the terminal sets the I-beam as the pointer moves,
+    /// so a page or a picture lying over the terminal keeps its own cursor.
+    private func showLink(_ rects: [NSRect]) {
+        onLinkHover(rects)
+        let cursor: NSCursor = rects.isEmpty && markedLink == nil ? .iBeam : .pointingHand
+        cursor.set()
+        guard rects != linkRects else { return }
+        linkRects = rects
+        window?.invalidateCursorRects(for: self)
+    }
+
+    private var linkRects: [NSRect] = []
+
+    /// A link's rects are its underlines; the hand covers the text above each one.
+    override func resetCursorRects() {
+        for rect in linkRects {
+            addCursorRect(NSRect(x: rect.minX, y: rect.minY, width: rect.width, height: cellSize.height + rect.height), cursor: .pointingHand)
+        }
     }
     override func rightMouseDragged(with event: NSEvent) { position(event) }
     override func otherMouseDragged(with event: NSEvent) { position(event) }
@@ -418,7 +556,7 @@ final class SurfaceView: NSView {
     }
 
     override func scrollWheel(with event: NSEvent) {
-        onLinkHover(nil)
+        onLinkHover([])
         guard let surface else { return }
         let speed = event.hasPreciseScrollingDeltas ? 2.0 : 1.0
         ghostty_surface_mouse_scroll(surface, event.scrollingDeltaX * speed, event.scrollingDeltaY * speed, GhosttyInput.scrollMods(event))

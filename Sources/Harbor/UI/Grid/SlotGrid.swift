@@ -63,7 +63,7 @@ final class SlotGrid: NSView {
     func reload() {
         let visible = store.selectedTab.layout.sessions
         for id in visible { attach(id) }
-        for slot in attached {
+        for slot in attached where !lent.contains(slot.sessionID) {
             let isVisible = visible.contains(slot.sessionID)
             slot.isHidden = !isVisible
             slot.terminal.setVisible(isVisible)
@@ -83,6 +83,13 @@ final class SlotGrid: NSView {
         needsDisplay = true
     }
 
+    /// Before the sessions change size all at once, such as when the sidebar opens.
+    func holdPictures() {
+        attached.filter { !$0.isHidden }.forEach { $0.terminal.holdPicture(for: Self.resizeHold) }
+    }
+
+    static let resizeHold: TimeInterval = 0.3
+
     func focusTerminal() {
         guard let slot = attached.first(where: { $0.sessionID == store.focusedID }), window?.firstResponder !== slot.terminal else { return }
         window?.makeFirstResponder(slot.terminal)
@@ -93,8 +100,12 @@ final class SlotGrid: NSView {
     }
 
     /// Hands a session's view to another place on screen until `takeBack`.
+    /// Sessions shown elsewhere, such as the panel of a waiting session. The grid leaves them where they are.
+    private var lent: Set<String> = []
+
     func lend(_ id: String) -> SlotView {
         attach(id)
+        lent.insert(id)
         let slot = attached.first { $0.sessionID == id }!
         slot.removeFromSuperview()
         slot.terminal.setVisible(true)
@@ -103,6 +114,7 @@ final class SlotGrid: NSView {
 
     func takeBack(_ slot: SlotView) {
         // The session may have ended in the meantime.
+        lent.remove(slot.sessionID)
         guard attached.contains(where: { $0 === slot }) else { return }
         addSubview(slot)
     }
@@ -125,7 +137,7 @@ final class SlotGrid: NSView {
         // over a quarter second, which reads as the whole window flickering when a session closes.
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        for (id, frame) in sessionFrames() { attached.first { $0.sessionID == id }?.frame = frame }
+        for (id, frame) in sessionFrames() where !lent.contains(id) { attached.first { $0.sessionID == id }?.frame = frame }
         empties.first?.frame = bounds
         CATransaction.commit()
     }
@@ -212,7 +224,14 @@ final class SlotGrid: NSView {
             self?.onTerminalFocus()
         }
         terminal.onWordClick = { [weak self] word in self?.onWordClick(id, word) }
-        terminal.namesFile = { [store] word in store.sessions[id].map { FileLink.existing(word, folder: $0.folder) != nil } == true }
+        terminal.namesFile = { [store] word in
+            WebLink.url(word) != nil || store.sessions[id].map { FileLink.existing(word, folder: $0.folder) != nil } == true
+        }
+        terminal.pathToCopy = { [store] text in
+            if CutText.isCut(text) { return store.sessions[id]?.conversation.flatMap { Transcript.complete(text, in: $0) } }
+            return FileLink.absolutePath(text)
+        }
+        terminal.onCopied = { [weak slot] _ in slot?.showCopied() }
         terminal.onLinkHover = { [weak slot] in slot?.showLink($0) }
         terminal.readDragSelection = { Tmux.copiedText() }
         terminal.onClose = { [weak self] isAlive in self?.closeRequested(id, isAlive: isAlive) }

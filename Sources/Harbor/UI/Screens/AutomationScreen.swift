@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Selection and keys of the automation screen.
 @MainActor
-final class AutomationScreenModel: ObservableObject, KeyOverlay {
+final class AutomationScreenModel: ObservableObject, SidebarList {
     @Published var selectedID: String?
     let store: AutomationStore
     var onOpenSession: (Automation) -> Void = { _ in }
@@ -12,6 +12,7 @@ final class AutomationScreenModel: ObservableObject, KeyOverlay {
 
     init(store: AutomationStore) { self.store = store }
 
+    var isAtTop: Bool { selected.map { store.ordered.first?.id == $0.id } ?? true }
     var selected: Automation? { selectedID.flatMap(store.automation) ?? store.ordered.first }
 
     func select(_ id: String) {
@@ -37,81 +38,63 @@ final class AutomationScreenModel: ObservableObject, KeyOverlay {
     }
 }
 
-struct AutomationScreen: View {
-    private static let widths: [CGFloat] = [260, 120, 110]
+/// The automations of the sidebar. The picked one opens to show its latest run.
+struct AutomationList: View {
     @ObservedObject var model: AutomationScreenModel
     @ObservedObject var store: AutomationStore
+    let hasCursor: Bool
 
     var body: some View {
-        HStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    ListRow(cells: [Labels.name, Labels.result, Labels.schedule, Labels.lastRun], widths: Self.widths, isHeader: true)
-                    if store.automations.isEmpty {
-                        Text(Labels.noAutomations).foregroundStyle(Color.theme(\.muted)).padding(20)
-                    }
-                    ForEach(store.groups, id: \.name) { group in
-                        Text(group.name).font(.mono(12)).foregroundStyle(Color.theme(\.dim)).padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 6)
-                        ForEach(group.items) { item in row(item) }
-                    }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if store.automations.isEmpty { Text(Labels.noAutomations).foregroundStyle(Color.theme(\.muted)).padding(16) }
+                ForEach(store.groups, id: \.name) { group in
+                    Text(group.name).font(.mono(11)).foregroundStyle(Color.theme(\.dim)).padding(.horizontal, 12).padding(.top, 14).padding(.bottom, 4)
+                    ForEach(group.items) { item in row(item) }
                 }
             }
-            .frame(maxWidth: .infinity)
-            Color.theme(\.line).frame(width: 1)
-            detail.frame(width: 560)
         }
-        .font(.mono(13))
-        .foregroundStyle(Color.theme(\.text))
-        .background(Color.theme(\.background))
     }
 
     private func row(_ item: Automation) -> some View {
+        let isSelected = model.selected?.id == item.id
         let isRunning = store.running.contains(item.id)
-        let result = isRunning ? Labels.running : item.lastRun?.summary ?? Labels.never
         let accent: KeyPath<Theme, NSColor> = isRunning ? \.green : item.lastRun?.failed == true ? \.red
             : store.unread.contains(item.id) ? \.yellow : \.muted
-        return ListRow(cells: [item.name, result, Labels.schedule(item.schedule), item.lastRun.map { Labels.when($0.started) } ?? Labels.never],
-                       widths: Self.widths, isSelected: model.selected?.id == item.id, accent: accent) { model.select(item.id) }
-    }
-
-    @ViewBuilder private var detail: some View {
-        if let item = model.selected {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    Text(item.name).font(.mono(16)).fontWeight(.bold)
-                    Text(subtitle(item)).font(.mono(12)).foregroundStyle(Color.theme(\.muted))
-                    if let run = item.lastRun {
-                        Text(run.summary).font(.mono(15)).foregroundStyle(Color.theme(run.failed ? \.red : \.text))
-                        Text(run.detail).lineSpacing(4).foregroundStyle(Color.theme(\.muted)).textSelection(.enabled)
-                    }
-                    HStack(spacing: 20) {
-                        KeyAction(keys: "Enter", title: Labels.openSession) { model.onOpenSession(item) }
-                        KeyAction(keys: "X", title: Labels.dismiss) { store.markRead(item.id) }
-                        KeyAction(keys: "R", title: Labels.runNow) { store.run(item.id) }
-                    }
-                    if item.runs.count > 1 {
-                        Text(Labels.previousRuns).font(.mono(12)).foregroundStyle(Color.theme(\.dim)).padding(.top, 10)
-                        ForEach(Array(item.runs.dropFirst().enumerated()), id: \.offset) { _, run in
-                            HStack {
-                                Text(Labels.when(run.started)).foregroundStyle(Color.theme(\.muted)).frame(width: 120, alignment: .leading)
-                                Text(run.summary).lineLimit(1).foregroundStyle(Color.theme(run.failed ? \.red : \.text))
-                            }
-                            .font(.mono(12))
-                        }
-                    }
-                    Text(item.instruction).font(.mono(12)).foregroundStyle(Color.theme(\.dim)).padding(.top, 10).textSelection(.enabled)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(28)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Circle().fill(Color.theme(accent)).frame(width: 7, height: 7)
+                Text(item.name).lineLimit(1)
+                Spacer(minLength: 4)
+                Text(item.lastRun.map { Labels.when($0.started) } ?? Labels.never).font(.mono(11)).foregroundStyle(Color.theme(\.dim))
             }
-        } else {
-            Color.clear
+            Text(isRunning ? Labels.running : item.lastRun?.summary ?? Labels.schedule(item.schedule))
+                .font(.mono(11)).foregroundStyle(Color.theme(accent)).lineLimit(isSelected ? 3 : 1)
+            if isSelected {
+                if let run = item.lastRun {
+                    Text(run.detail).font(.mono(11)).foregroundStyle(Color.theme(\.muted)).lineLimit(8).textSelection(.enabled)
+                }
+                HStack(spacing: 14) {
+                    KeyAction(keys: "Enter", title: Labels.openSession) { model.onOpenSession(item) }
+                    KeyAction(keys: "R", title: Labels.runNow) { store.run(item.id) }
+                    KeyAction(keys: "E", title: Labels.editAutomation) { model.onEdit(item) }
+                }
+                .padding(.top, 4)
+            }
         }
-    }
-
-    private func subtitle(_ item: Automation) -> String {
-        var parts = [Labels.schedule(item.schedule), (item.folder as NSString).abbreviatingWithTildeInPath]
-        if let run = item.lastRun { parts += [Labels.when(run.started), Labels.duration(run.seconds)] }
-        return parts.joined(separator: " · ")
+        .padding(.horizontal, 12).padding(.vertical, 9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.theme(isSelected ? \.raised : \.deep))
+        .overlay { if isSelected && hasCursor { Rectangle().strokeBorder(Color.theme(\.accent), lineWidth: 1) } }
+        .contentShape(Rectangle())
+        .onTapGesture { model.select(item.id) }
+        .contextMenu {
+            Button(Labels.openSession + "  ↩") { model.onOpenSession(item) }
+            Button(Labels.runNow + "  R") { store.run(item.id) }
+            Button(Labels.editAutomation + "  E") { model.onEdit(item) }
+            Divider()
+            Button(Labels.delete + "  Delete") { model.onDelete(item) }
+        }
+        .hoverable()
     }
 }

@@ -1,26 +1,32 @@
 import SwiftUI
 
-/// The four screens of the top row.
-enum Mode: Int, CaseIterable {
-    case sessions, automations, longTerm, todo
+/// The three lists of the sidebar, beside the sessions.
+enum SidebarTab: Int, CaseIterable {
+    case todo, automations, longTerm
 
     var title: String {
         switch self {
-        case .sessions: Labels.sessions
+        case .todo: Labels.todo
         case .automations: Labels.automations
         case .longTerm: Labels.longTerm
-        case .todo: Labels.todo
         }
     }
 
-    /// ⌘F1 to ⌘F4.
-    var shortcut: Shortcut { Shortcut(Shortcut.functionKeys[rawValue], .command) }
+    /// F1 to F3 open the sidebar on a tab. ⌘F1 and the like belong to macOS.
+    var shortcut: Shortcut { Shortcut(Shortcut.functionKeys[rawValue], []) }
     var keys: String { shortcut.label }
 }
 
 @MainActor
 final class AppState: ObservableObject {
-    @Published var mode = Mode.sessions
+    /// The tab the sidebar shows; nil while it is closed.
+    @Published var sidebar: SidebarTab?
+    /// The keys go to the sidebar rather than the sessions.
+    @Published var sidebarHasCursor = false
+    /// The sidebar's cursor is on its tab row rather than in the list.
+    @Published var sidebarOnTabs = false
+    /// In full screen the window buttons are gone, so the top row starts at the left edge.
+    @Published var isFullScreen = false
     /// A file shown beside the sessions.
     @Published var preview: URL?
 }

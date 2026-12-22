@@ -2,13 +2,14 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class LongTermModel: ObservableObject, KeyOverlay {
+final class LongTermModel: ObservableObject, SidebarList {
     @Published var selectedID: String?
     let store: WorkspaceStore
     var onOpen: (String) -> Void = { _ in }
 
     init(store: WorkspaceStore) { self.store = store }
 
+    var isAtTop: Bool { selected.map { store.longTerm.first == $0 } ?? true }
     var selected: String? { selectedID.flatMap { store.longTerm.contains($0) ? $0 : nil } ?? store.longTerm.first }
 
     func handle(_ event: NSEvent) -> Bool {
@@ -24,34 +25,54 @@ final class LongTermModel: ObservableObject, KeyOverlay {
     }
 }
 
-struct LongTermScreen: View {
-    private static let widths: [CGFloat] = [420, 90, 110]
+/// The long-term sessions of the sidebar. A click opens the session over the others.
+struct LongTermList: View {
     @ObservedObject var model: LongTermModel
     @ObservedObject var store: WorkspaceStore
+    let hasCursor: Bool
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             ScrollView {
-                VStack(spacing: 0) {
-                    ListRow(cells: [Labels.name, Labels.state, Labels.period, Labels.lastActivity], widths: Self.widths, isHeader: true)
-                    if store.longTerm.isEmpty {
-                        Text(Labels.noLongTerm).foregroundStyle(Color.theme(\.muted)).padding(20).frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    ForEach(store.longTerm, id: \.self) { id in
-                        let session = store.sessions[id]
-                        let isWorking = store.statuses[id] == .working
-                        ListRow(cells: [store.title(of: id), store.notes[id] ?? "", session?.longTermSince.map { Labels.daysSince($0, now: context.date) } ?? "",
-                                        isWorking ? Labels.now : Labels.ago(session?.lastActive ?? session?.longTermSince, now: context.date)],
-                                widths: Self.widths, isSelected: model.selected == id, accent: isWorking ? \.green : \.muted) {
-                            model.selectedID = id
-                            model.onOpen(id)
-                        }
-                    }
+                VStack(alignment: .leading, spacing: 0) {
+                    if store.longTerm.isEmpty { Text(Labels.noLongTerm).foregroundStyle(Color.theme(\.muted)).padding(16) }
+                    ForEach(store.longTerm, id: \.self) { id in row(id, now: context.date) }
                 }
             }
         }
-        .font(.mono(13))
-        .foregroundStyle(Color.theme(\.text))
-        .background(Color.theme(\.background))
+    }
+
+    private func row(_ id: String, now: Date) -> some View {
+        let session = store.sessions[id]
+        let isWorking = store.statuses[id] == .working
+        let isSelected = model.selected == id
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 8) {
+                Circle().fill(Color.theme(isWorking ? \.green : \.muted)).frame(width: 7, height: 7)
+                Text(store.title(of: id)).lineLimit(1)
+                Spacer(minLength: 4)
+                Text(isWorking ? Labels.now : Labels.ago(session?.lastActive ?? session?.longTermSince, now: now))
+                    .font(.mono(11)).foregroundStyle(Color.theme(\.dim))
+            }
+            HStack(spacing: 10) {
+                if let note = store.notes[id] { Text(note).lineLimit(1) }
+                if let since = session?.longTermSince { Text(Labels.daysSince(since, now: now)) }
+            }
+            .font(.mono(11)).foregroundStyle(Color.theme(\.muted))
+        }
+        .padding(.horizontal, 12).padding(.vertical, 9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.theme(isSelected ? \.raised : \.deep))
+        .overlay { if isSelected && hasCursor { Rectangle().strokeBorder(Color.theme(\.accent), lineWidth: 1) } }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            model.selectedID = id
+            model.onOpen(id)
+        }
+        .contextMenu {
+            Button(Labels.openSession + "  ↩") { model.onOpen(id) }
+            Button(Labels.sendBack + "  ⌘L") { model.store.toggleLongTerm(id) }
+        }
+        .hoverable()
     }
 }

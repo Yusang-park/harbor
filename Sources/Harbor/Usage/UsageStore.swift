@@ -6,6 +6,8 @@ import HarborCore
 final class UsageStore: ObservableObject {
     struct Meter: Identifiable, Equatable {
         let name: String
+        /// A letter for the agent, with the week marked: C, C주, X, X주.
+        let short: String
         let percent: Int
         var id: String { name }
     }
@@ -28,8 +30,8 @@ final class UsageStore: ObservableObject {
                                                              "--strict-mcp-config"], limit: 60)
                 .map(UsageMeter.claude) ?? []
             let codex = Self.codexMeters()
-            let meters = claude.map { Meter(name: Labels.claude + " " + Labels.window($0.window), percent: $0.percent) }
-                + codex.map { Meter(name: Labels.codex + " " + Labels.window($0.window), percent: $0.percent) }
+            let meters = claude.map { Meter(name: Labels.claude + " " + Labels.window($0.window), short: Labels.shortUsage("C", $0.window), percent: $0.percent) }
+                + codex.map { Meter(name: Labels.codex + " " + Labels.window($0.window), short: Labels.shortUsage("X", $0.window), percent: $0.percent) }
             DispatchQueue.main.async { MainActor.assumeIsolated { [weak self] in self?.meters = meters } }
         }
     }
