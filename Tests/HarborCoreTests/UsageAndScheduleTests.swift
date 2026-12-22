@@ -90,6 +90,13 @@ final class UsageAndScheduleTests: XCTestCase {
         XCTAssertNil(CutText.complete("/nowhere/at/all…", in: record))
     }
 
+    func testAFullPathIsCopiedEvenWhenItsFileIsGone() {
+        XCTAssertEqual(FileLink.absolutePath("`/private/tmp/gone/note.md`"), "/private/tmp/gone/note.md")
+        XCTAssertEqual(FileLink.absolutePath("~/Desktop/a.png."), "~/Desktop/a.png")
+        XCTAssertNil(FileLink.absolutePath("src/app.ts"))
+        XCTAssertNil(FileLink.absolutePath("/usr"))
+    }
+
     func testAProgramIsNoFileLink() throws {
         XCTAssertNil(FileLink.existing("/bin/ls", folder: "/"))
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

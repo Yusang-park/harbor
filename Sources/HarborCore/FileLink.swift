@@ -47,6 +47,13 @@ public enum FileLink {
         return !start.contains(0) && String(data: start, encoding: .utf8) != nil
     }
 
+    /// A full path, from / or ~/, whatever is there now: such a path is worth copying even when its file is gone.
+    public static func absolutePath(_ word: String) -> String? {
+        let text = word.trimmingCharacters(in: wrapping.union(.whitespacesAndNewlines)).trimmingCharacters(in: CharacterSet(charactersIn: ".:"))
+        guard text.hasPrefix("/") || text.hasPrefix("~/"), text.dropFirst().contains("/"), looksLikePath(text) else { return nil }
+        return text
+    }
+
     static func looksLikePath(_ text: String) -> Bool {
         guard !text.isEmpty, !text.contains("://") else { return false }
         return text.contains("/") || text.range(of: #"^[\w.-]+\.[A-Za-z0-9]{1,8}$"#, options: .regularExpression) != nil

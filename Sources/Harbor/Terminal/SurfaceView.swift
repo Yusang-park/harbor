@@ -12,8 +12,9 @@ final class SurfaceView: NSView {
     var onWordClick: (String) -> Void = { _ in }
     /// Whether a word names a file, so it is underlined under the pointer.
     var namesFile: (String) -> Bool = { _ in false }
-    /// The whole of a text the agent cut short with "…", when its record has it.
-    var completeCut: (String) -> String? = { _ in nil }
+    /// The path a click copies, for a path that opens no file: one the agent cut short with "…",
+    /// read whole from its record, or one whose file is gone.
+    var pathToCopy: (String) -> String? = { _ in nil }
     var onCopied: (String) -> Void = { _ in }
     /// The file name under the pointer, in this view's coordinates, or nil when there is none.
     var onLinkHover: ([NSRect]) -> Void = { _ in }
@@ -353,7 +354,7 @@ final class SurfaceView: NSView {
                 return onWordClick(link.text)
             }
             // A path cut short on screen is copied whole: it cannot be read or selected from the screen.
-            if let link = linkUnderMouse(), CutText.isCut(link.text), let full = completeCut(link.text) {
+            if let link = linkUnderMouse(), let full = pathToCopy(link.text) {
                 leftButton = .up
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(full, forType: .string)
@@ -484,7 +485,7 @@ final class SurfaceView: NSView {
     private func showLinkUnderMouse() {
         guard let link = linkUnderMouse() else { return showLink([]) }
         if hoveredWord?.text != link.text {
-            hoveredWord = (link.text, namesFile(link.text) || (CutText.isCut(link.text) && completeCut(link.text) != nil))
+            hoveredWord = (link.text, namesFile(link.text) || pathToCopy(link.text) != nil)
         }
         showLink(hoveredWord?.isFile == true ? link.rects : [])
     }

@@ -225,7 +225,10 @@ final class SlotGrid: NSView {
         }
         terminal.onWordClick = { [weak self] word in self?.onWordClick(id, word) }
         terminal.namesFile = { [store] word in store.sessions[id].map { FileLink.existing(word, folder: $0.folder) != nil } == true }
-        terminal.completeCut = { [store] text in store.sessions[id]?.conversation.flatMap { Transcript.complete(text, in: $0) } }
+        terminal.pathToCopy = { [store] text in
+            if CutText.isCut(text) { return store.sessions[id]?.conversation.flatMap { Transcript.complete(text, in: $0) } }
+            return FileLink.absolutePath(text)
+        }
         terminal.onCopied = { [weak slot] _ in slot?.showCopied() }
         terminal.onLinkHover = { [weak slot] in slot?.showLink($0) }
         terminal.readDragSelection = { Tmux.copiedText() }
