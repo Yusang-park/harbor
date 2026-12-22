@@ -115,6 +115,17 @@ final class UsageAndScheduleTests: XCTestCase {
         XCTAssertNil(WebLink.url("Harbor.app"))
     }
 
+    func testAPageIsNoFileInTheFolder() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        XCTAssertEqual(WebLink.page("https://fromband.com/a", folder: folder.path)?.absoluteString, "https://fromband.com/a")
+        XCTAssertEqual(WebLink.page("build.sh", folder: folder.path)?.absoluteString, "https://build.sh")
+        try Data("echo hi".utf8).write(to: folder.appendingPathComponent("build.sh"))
+        XCTAssertNil(WebLink.page("build.sh", folder: folder.path))
+        XCTAssertNil(WebLink.page("docs/studio.md", folder: folder.path))
+    }
+
     func testAProgramIsNoFileLink() throws {
         XCTAssertNil(FileLink.existing("/bin/ls", folder: "/"))
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
