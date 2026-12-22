@@ -88,7 +88,7 @@ final class SlotView: NSView {
     /// `span` is in the terminal's coordinates.
     func showLink(_ spans: [NSRect]) {
         while linkLines.count < spans.count {
-            let line = NSView()
+            let line = PassThroughView()
             line.wantsLayer = true
             line.layer!.backgroundColor = Theme.current.text.cgColor
             addSubview(line)

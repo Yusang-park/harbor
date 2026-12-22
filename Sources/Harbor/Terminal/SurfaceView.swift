@@ -478,10 +478,20 @@ final class SurfaceView: NSView {
     }
 
     /// Underlines a file under the pointer and turns the pointer into a hand, as a link does in a browser.
+    /// The cursor is kept in a cursor rect too: AppKit resets a cursor that was only set whenever the views change,
+    /// as they do when the underline is drawn.
     private func showLink(_ rects: [NSRect]) {
         onLinkHover(rects)
-        (rects.isEmpty ? NSCursor.iBeam : NSCursor.pointingHand).set()
+        let cursor: NSCursor = rects.isEmpty ? .iBeam : .pointingHand
+        cursor.set()
+        guard cursor != pointer else { return }
+        pointer = cursor
+        window?.invalidateCursorRects(for: self)
     }
+
+    private var pointer = NSCursor.iBeam
+
+    override func resetCursorRects() { addCursorRect(visibleRect, cursor: pointer) }
     override func rightMouseDragged(with event: NSEvent) { position(event) }
     override func otherMouseDragged(with event: NSEvent) { position(event) }
 
