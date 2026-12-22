@@ -185,6 +185,7 @@ enum Labels {
     static var everyDay: String { pick("매일", "Every day") }
     static var repeats: String { pick("일정", "Runs") }
     static var repeating: String { pick("반복", "Repeating") }
+    static var copied: String { pick("전체 경로를 복사했습니다", "Copied in full") }
     static var once: String { pick("한 번", "Once") }
     static var onceHint: String { pick("12/24, 내일", "12/24, tomorrow") }
     static var toAutomation: String { pick("자동화로 넘기기", "Hand to automation") }

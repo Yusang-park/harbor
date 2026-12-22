@@ -83,6 +83,13 @@ final class UsageAndScheduleTests: XCTestCase {
         XCTAssertEqual(FileLink.candidates("hello", folder: "/repo"), [])
     }
 
+    func testCutTextIsReadWholeFromTheRecord() {
+        let record = #"{"text":"그 세션에 붙여 넣어 주십시오.\n\n/private/tmp/scratchpad/eval-notes.md\n"}"#
+        XCTAssertEqual(CutText.complete("/private/tmp/scratchpad/eval…", in: record), "/private/tmp/scratchpad/eval-notes.md")
+        XCTAssertNil(CutText.complete("/private/tmp/scratchpad/eval", in: record))
+        XCTAssertNil(CutText.complete("/nowhere/at/all…", in: record))
+    }
+
     func testAProgramIsNoFileLink() throws {
         XCTAssertNil(FileLink.existing("/bin/ls", folder: "/"))
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

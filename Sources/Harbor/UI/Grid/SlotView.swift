@@ -102,5 +102,28 @@ final class SlotView: NSView {
         }
     }
 
+    private static let copiedShown: TimeInterval = 1.2
+    private var copiedNote: NSTextField?
+
+    /// A short note at the top right that the whole text was copied.
+    func showCopied() {
+        copiedNote?.removeFromSuperview()
+        let note = NSTextField(labelWithString: Labels.copied)
+        note.font = .monospacedSystemFont(ofSize: 12, weight: .medium)
+        note.textColor = Theme.current.background
+        note.wantsLayer = true
+        note.layer!.backgroundColor = Theme.current.accent.cgColor
+        note.alignment = .center
+        note.sizeToFit()
+        let size = NSSize(width: note.frame.width + 20, height: note.frame.height + 8)
+        note.frame = NSRect(x: bounds.maxX - size.width - 12, y: terminal.frame.maxY - size.height - 12, width: size.width, height: size.height)
+        addSubview(note)
+        copiedNote = note
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.copiedShown) { [weak self, weak note] in
+            note?.removeFromSuperview()
+            if self?.copiedNote === note { self?.copiedNote = nil }
+        }
+    }
+
     private func focusTerminal() { window?.makeFirstResponder(terminal) }
 }
