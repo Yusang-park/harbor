@@ -97,6 +97,13 @@ final class UsageAndScheduleTests: XCTestCase {
         XCTAssertNil(FileLink.absolutePath("/usr"))
     }
 
+    func testLiveTypingErasesOnlyWhatChanged() {
+        XCTAssertTrue(LiveTyping.edit(from: "", to: "안녕") == (0, "안녕"))
+        XCTAssertTrue(LiveTyping.edit(from: "안녕하세", to: "안녕하세요 오늘") == (0, "요 오늘"))
+        XCTAssertTrue(LiveTyping.edit(from: "회의는 세시", to: "회의는 세 시에") == (1, " 시에"))
+        XCTAssertTrue(LiveTyping.edit(from: "abc", to: "") == (3, ""))
+    }
+
     func testAProgramIsNoFileLink() throws {
         XCTAssertNil(FileLink.existing("/bin/ls", folder: "/"))
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

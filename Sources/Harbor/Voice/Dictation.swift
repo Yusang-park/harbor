@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import Carbon.HIToolbox
+import HarborCore
 
 /// Built-in dictation. The text always goes to the session that had the cursor when speaking began,
 /// even if the cursor or the screen changes before it is ready.
@@ -16,6 +17,9 @@ final class Dictation {
     private static let draftShortest: Double = 0.8
     private var draftTimer: Timer?
     private var isDrafting = false
+    /// What was typed into the session so far while speaking. The keys go out in order on one queue.
+    private var typed = ""
+    private let typing = DispatchQueue(label: "harbor.dictation.typing")
     private let store: WorkspaceStore
     private let settings: SettingsStore
     private let recorder = VoiceRecorder()
@@ -105,6 +109,7 @@ final class Dictation {
                     self.store.voiceTargetID = session
                 }
                 self.store.isTranscribing = false
+                self.typed = ""
                 self.indicator.started()
                 self.watchEscape()
                 self.startDrafts()
@@ -127,9 +132,19 @@ final class Dictation {
             try? FileManager.default.removeItem(at: heard.url)
             guard let self else { return }
             isDrafting = false
-            guard case .recording = phase, case .success(let text) = result else { return }
-            indicator.draft = text
+            guard case .recording(let destination) = phase, case .success(let text) = result else { return }
+            switch destination {
+            case .pane(_, let paneID): type(text, into: paneID)
+            case .field: indicator.draft = text
+            }
         }
+    }
+
+    /// Brings the session's input from what was typed to `text`, erasing only what changed.
+    private func type(_ text: String, into pane: String) {
+        let edit = LiveTyping.edit(from: typed, to: text)
+        typed = text
+        typing.async { Tmux.type(erasing: edit.erase, edit.insert, into: pane) }
     }
 
     private func stopDrafts() {
@@ -173,17 +188,19 @@ final class Dictation {
         recorder.cancel()
         indicator.cancelled()
         stopDrafts()
+        // Cancelled, the words typed while speaking go too.
+        if case .recording(.pane(_, let paneID)) = phase { type("", into: paneID) }
         phase = .idle
         stopWatchingEscape()
         store.voiceTargetID = nil
     }
 
+    /// The final text replaces the drafts typed while speaking.
     private func deliver(_ text: String, to pane: String) {
-        guard !text.isEmpty else { return }
-        let submits = settings.submitsDictation
-        DispatchQueue.global().async {
-            guard Tmux.paste(text, into: pane) else { return DispatchQueue.main.async { NSSound.beep() } }
-            guard submits else { return }
+        type(text, into: pane)
+        typed = ""
+        guard !text.isEmpty, settings.submitsDictation else { return }
+        typing.async {
             Thread.sleep(forTimeInterval: Self.submitDelay)
             Tmux.run(["send-keys", "-t", pane, "Enter"])
         }
