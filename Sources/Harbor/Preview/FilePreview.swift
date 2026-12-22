@@ -38,7 +38,12 @@ final class FilePreview: NSView {
 
     override var isFlipped: Bool { true }
 
+    private lazy var reloadObserver = NotificationCenter.default.addObserver(forName: .reloadPage, object: nil, queue: .main) { [weak self] _ in
+        MainActor.assumeIsolated { self?.reload() }
+    }
+
     func show(_ url: URL?) {
+        _ = reloadObserver
         switch url.map(PreviewItem.init) {
         case .file(let file):
             other = nil
@@ -56,6 +61,9 @@ final class FilePreview: NSView {
             other = nil
         }
     }
+
+    /// ⌘R loads the open page again.
+    func reload() { (other as? WKWebView)?.reload() }
 
     /// The simulator's screen or the web page takes the keys, so typing goes to it.
     func takeKeys() { window?.makeFirstResponder(other ?? self) }
@@ -118,6 +126,11 @@ final class FilePreview: NSView {
     }
 }
 
+extension Notification.Name {
+    /// The header's reload button, heard by the pane that shows the page.
+    static let reloadPage = Notification.Name("HarborReloadPage")
+}
+
 struct FilePreviewHeader: View {
     @ObservedObject var app: AppState
 
@@ -132,13 +145,31 @@ struct FilePreviewHeader: View {
 
     var body: some View {
         HStack(spacing: 16) {
-            Text(title).lineLimit(1).truncationMode(.middle)
+            if case .iOSSimulator(let udid) = app.preview.map(PreviewItem.init) {
+                // One tab for each running simulator; the open one is marked.
+                HStack(spacing: 4) {
+                    ForEach(IOSSimulator.booted(), id: \.udid) { device in
+                        Button { app.preview = PreviewItem.iOSSimulatorURL(device.udid) } label: {
+                            Text(device.name).lineLimit(1).padding(.horizontal, 10).padding(.vertical, 4)
+                                .background(device.udid == udid ? Color.theme(\.raised) : .clear)
+                                .overlay(alignment: .bottom) { if device.udid == udid { Color.theme(\.accent).frame(height: 2) } }
+                        }
+                        .buttonStyle(.plain).foregroundStyle(Color.theme(device.udid == udid ? \.text : \.muted)).hoverable()
+                    }
+                }
+            } else {
+                Text(title).lineLimit(1).truncationMode(.middle)
+            }
             Spacer()
             switch app.preview.map(PreviewItem.init) {
             case .file(let url):
                 Button(Labels.openInFinder) { NSWorkspace.shared.activateFileViewerSelecting([url]) }.buttonStyle(.plain)
                     .foregroundStyle(Color.theme(\.muted)).padding(.horizontal, 6).padding(.vertical, 4).hoverable()
             case .web(let url):
+                Button { NotificationCenter.default.post(name: .reloadPage, object: nil) } label: {
+                    HStack(spacing: 6) { Image(systemName: "arrow.clockwise"); Text("⌘R").foregroundStyle(Color.theme(\.dim)) }
+                }
+                .buttonStyle(.plain).foregroundStyle(Color.theme(\.muted)).padding(.horizontal, 6).padding(.vertical, 4).hoverable()
                 Button(Labels.openInBrowser) { NSWorkspace.shared.open(url) }.buttonStyle(.plain)
                     .foregroundStyle(Color.theme(\.muted)).padding(.horizontal, 6).padding(.vertical, 4).hoverable()
             case .iOSSimulator, nil: EmptyView()

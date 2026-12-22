@@ -498,20 +498,26 @@ final class SurfaceView: NSView {
     }
 
     /// Underlines a file under the pointer and turns the pointer into a hand, as a link does in a browser.
-    /// The cursor is kept in a cursor rect too: AppKit resets a cursor that was only set whenever the views change,
-    /// as they do when the underline is drawn.
+    /// The hand is kept in cursor rects over the link only: AppKit resets a cursor that was only set whenever the views
+    /// change, as they do when the underline is drawn. The rest of the terminal sets the I-beam as the pointer moves,
+    /// so a page or a picture lying over the terminal keeps its own cursor.
     private func showLink(_ rects: [NSRect]) {
         onLinkHover(rects)
         let cursor: NSCursor = rects.isEmpty && markedLink == nil ? .iBeam : .pointingHand
         cursor.set()
-        guard cursor != pointer else { return }
-        pointer = cursor
+        guard rects != linkRects else { return }
+        linkRects = rects
         window?.invalidateCursorRects(for: self)
     }
 
-    private var pointer = NSCursor.iBeam
+    private var linkRects: [NSRect] = []
 
-    override func resetCursorRects() { addCursorRect(visibleRect, cursor: pointer) }
+    /// A link's rects are its underlines; the hand covers the text above each one.
+    override func resetCursorRects() {
+        for rect in linkRects {
+            addCursorRect(NSRect(x: rect.minX, y: rect.minY, width: rect.width, height: cellSize.height + rect.height), cursor: .pointingHand)
+        }
+    }
     override func rightMouseDragged(with event: NSEvent) { position(event) }
     override func otherMouseDragged(with event: NSEvent) { position(event) }
 

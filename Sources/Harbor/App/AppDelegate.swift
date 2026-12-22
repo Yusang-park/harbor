@@ -126,6 +126,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if let peek { window.makeFirstResponder(peek.view.slot.terminal) } else { restoreFocus() }
                 return true
             }
+            if shortcut == Shortcut(15, .command) {
+                preview.reload()
+                return true
+            }
             guard shortcut == Shortcut(53, []) || shortcut == settings.shortcuts[.closeSession] else { return false }
             app.preview = nil
             return true

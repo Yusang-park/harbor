@@ -24,12 +24,27 @@ final class DeviceScreenView: NSView {
 
     deinit { MainActor.assumeIsolated { simulator.stop() } }
 
+    private var isDrawing = false
+
+    /// The simulator's surface lives in its own process; handed to Core Animation as it is, it shows black here.
+    /// So each new frame is read into a picture, at most once per screen refresh however many changes come in.
     private func redraw() {
-        guard let surface = simulator.surface else { return }
-        // The same surface drawn anew: Core Animation is told so instead of being handed it again.
-        let changed = NSSelectorFromString("setContentsChanged")
-        if picture.contents as? IOSurface === surface, picture.responds(to: changed) { picture.perform(changed) } else { picture.contents = surface }
-        needsLayout = true
+        guard !isDrawing else { return }
+        isDrawing = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            isDrawing = false
+            guard let surface = simulator.surface else { return }
+            surface.lock(options: .readOnly, seed: nil)
+            defer { surface.unlock(options: .readOnly, seed: nil) }
+            let bitmap = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+            guard let context = CGContext(data: surface.baseAddress, width: surface.width, height: surface.height, bitsPerComponent: 8,
+                                          bytesPerRow: surface.bytesPerRow, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: bitmap.rawValue)
+            else { return }
+            let resized = picture.contents == nil
+            picture.contents = context.makeImage()
+            if resized { needsLayout = true }
+        }
     }
 
     override func layout() {
