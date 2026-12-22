@@ -483,12 +483,25 @@ final class SurfaceView: NSView {
         // The file preview may lie over this terminal; the pointer over it is not the terminal's.
         let point = window?.contentView.map { $0.convert(event.locationInWindow, from: nil) }
         // The pointer over it is not the terminal's: the underline goes, and the cursor is left to the view it is over.
-        guard let point, window?.contentView?.hitTest(point)?.isDescendant(of: self) == true else { return leaveLink() }
+        guard let point, window?.contentView?.hitTest(point)?.isDescendant(of: self) == true else { return leaveText() }
+        hasPointer = true
         position(event)
         showLinkUnderMouse()
     }
 
-    override func mouseExited(with event: NSEvent) { leaveLink() }
+    override func mouseExited(with event: NSEvent) { leaveText() }
+
+    /// Whether the pointer is on this terminal's text, so the I-beam it set is its own to take back.
+    private var hasPointer = false
+
+    /// The I-beam set over the text stays until something sets another cursor, and most of Harbor sets none:
+    /// so leaving the text gives the arrow back. A page lying over the terminal sets its own cursor after this.
+    private func leaveText() {
+        leaveLink()
+        guard hasPointer else { return }
+        hasPointer = false
+        NSCursor.arrow.set()
+    }
 
     private func leaveLink() {
         onLinkHover([])
