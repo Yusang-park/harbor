@@ -192,7 +192,7 @@ enum Labels {
     static var iOSSimulator: String { pick("iOS 시뮬레이터", "iOS Simulator") }
     static var noSimulator: String { pick("표시할 기기가 없습니다. iOS 시뮬레이터를 켜거나 Android 에뮬레이터를 만드세요.", "No device to show. Start an iOS Simulator or create an Android emulator first.") }
     static var deviceStarting: String { pick("기기를 켜는 중입니다. 처음 켤 때는 30초쯤 걸립니다.", "Starting the device. The first start takes about 30 seconds.") }
-    static var emulatorNoControl: String { pick("이 에뮬레이터는 Harbor 밖에서 제어 포트(gRPC) 없이 켜져 있어 화면을 받을 수 없습니다. 끄기(⌘⌫)로 끈 뒤 이 탭을 다시 누르면 Harbor가 켭니다.", "This emulator was started outside Harbor without its control port (gRPC), so its screen cannot be shown. Turn it off (⌘⌫), then pick this tab again and Harbor starts it.") }
+    static var emulatorNoControl: String { pick("이 에뮬레이터는 Harbor 밖에서 제어 포트(gRPC) 없이 켜져 있어 화면을 받을 수 없습니다. 끄기(⌘W)로 끈 뒤 이 탭을 다시 누르면 Harbor가 켭니다.", "This emulator was started outside Harbor without its control port (gRPC), so its screen cannot be shown. Turn it off (⌘W), then pick this tab again and Harbor starts it.") }
     static var emulatorNotStarted: String { pick("에뮬레이터를 켜지 못했습니다. Android SDK와 Harbor의 Python 환경을 확인하세요.", "The emulator could not be started. Check the Android SDK and Harbor's Python environment.") }
     static var simulatorNotShown: String { pick("이 시뮬레이터의 화면을 받지 못했습니다.", "This simulator's screen could not be shown.") }
     static var turnOffDevice: String { pick("끄기", "Turn off") }

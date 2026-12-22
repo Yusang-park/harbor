@@ -145,7 +145,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 preview.reload()
                 return true
             }
-            if shortcut == Shortcut(51, .command), let shown = app.preview, PreviewItem(shown).isDevice {
+            // On a phone ⌘W turns it off, as it closes a session; Esc only hides the pane.
+            if shortcut == settings.shortcuts[.closeSession], let shown = app.preview, PreviewItem(shown).isDevice {
                 turnOffDevice()
                 return true
             }

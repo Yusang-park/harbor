@@ -184,7 +184,7 @@ struct FilePreviewHeader: View {
                 Button(Labels.openInBrowser + "  ⌘O") { NSWorkspace.shared.open(url) }.buttonStyle(.plain)
                     .foregroundStyle(Color.theme(\.muted)).padding(.horizontal, 6).padding(.vertical, 4).hoverable()
             case .iOSSimulator, .android:
-                Button(Labels.turnOffDevice + "  ⌘⌫") { NotificationCenter.default.post(name: .turnOffDevice, object: nil) }.buttonStyle(.plain)
+                Button(Labels.turnOffDevice + "  ⌘W") { NotificationCenter.default.post(name: .turnOffDevice, object: nil) }.buttonStyle(.plain)
                     .foregroundStyle(Color.theme(\.muted)).padding(.horizontal, 6).padding(.vertical, 4).hoverable()
             case nil: EmptyView()
             }

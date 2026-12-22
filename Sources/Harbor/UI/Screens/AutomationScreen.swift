@@ -93,7 +93,7 @@ struct AutomationList: View {
             Button(Labels.runNow + "  R") { store.run(item.id) }
             Button(Labels.editAutomation + "  E") { model.onEdit(item) }
             Divider()
-            Button(Labels.delete + "  ⌫") { model.onDelete(item) }
+            Button(Labels.delete + "  Delete") { model.onDelete(item) }
         }
         .hoverable()
     }

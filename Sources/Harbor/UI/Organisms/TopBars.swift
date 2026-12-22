@@ -90,7 +90,7 @@ struct TopBars: View {
                     .contextMenu {
                         // On the tab row (⌘⇧↑ from the top session), R renames and Delete closes.
                         Button(Labels.renameTab + "  R") { actions.renameTab(tab) }
-                        Button(Labels.closeTab + "  ⌫") { actions.closeTab(tab) }
+                        Button(Labels.closeTab + "  Delete") { actions.closeTab(tab) }
                     }
                     .offset(x: draggedTab == tab.id ? dragOffset : 0)
                     .zIndex(draggedTab == tab.id ? 1 : 0)
