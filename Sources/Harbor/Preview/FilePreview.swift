@@ -55,7 +55,10 @@ final class FilePreview: NSView {
             other = web
         case .iOSSimulator(let udid):
             preview.previewItem = nil
-            if (other as? DeviceScreenView)?.udid != udid { other = IOSSimulator(udid: udid).map(DeviceScreenView.init) }
+            if (other as? DeviceScreenView)?.deviceID != udid { other = IOSSimulator(udid: udid).map { DeviceScreenView(device: $0) } }
+        case .android(let avd):
+            preview.previewItem = nil
+            if (other as? DeviceScreenView)?.deviceID != avd { other = AndroidEmulator(avd: avd).map { DeviceScreenView(device: $0) } }
         case nil:
             preview.previewItem = nil
             other = nil
@@ -138,23 +141,22 @@ struct FilePreviewHeader: View {
         switch app.preview.map(PreviewItem.init) {
         case .file(let url): url.lastPathComponent
         case .web(let url): url.absoluteString
-        case .iOSSimulator(let udid): IOSSimulator.booted().first { $0.udid == udid }?.name ?? Labels.iOSSimulator
-        case nil: ""
+        case .iOSSimulator, .android, nil: ""
         }
     }
 
     var body: some View {
         HStack(spacing: 16) {
-            if case .iOSSimulator(let udid) = app.preview.map(PreviewItem.init) {
-                // One tab for each running simulator; the open one is marked.
+            if let shown = app.preview, PreviewItem(shown).isDevice {
+                // One tab for each phone: running iOS Simulators and every Android emulator. The open one is marked.
                 HStack(spacing: 4) {
-                    ForEach(IOSSimulator.booted(), id: \.udid) { device in
-                        Button { app.preview = PreviewItem.iOSSimulatorURL(device.udid) } label: {
+                    ForEach(DeviceEntry.all()) { device in
+                        Button { app.preview = device.url } label: {
                             Text(device.name).lineLimit(1).padding(.horizontal, 10).padding(.vertical, 4)
-                                .background(device.udid == udid ? Color.theme(\.raised) : .clear)
-                                .overlay(alignment: .bottom) { if device.udid == udid { Color.theme(\.accent).frame(height: 2) } }
+                                .background(device.url == shown ? Color.theme(\.raised) : .clear)
+                                .overlay(alignment: .bottom) { if device.url == shown { Color.theme(\.accent).frame(height: 2) } }
                         }
-                        .buttonStyle(.plain).foregroundStyle(Color.theme(device.udid == udid ? \.text : \.muted)).hoverable()
+                        .buttonStyle(.plain).foregroundStyle(Color.theme(device.url == shown ? \.text : \.muted)).hoverable()
                     }
                 }
             } else {
@@ -172,7 +174,7 @@ struct FilePreviewHeader: View {
                 .buttonStyle(.plain).foregroundStyle(Color.theme(\.muted)).padding(.horizontal, 6).padding(.vertical, 4).hoverable()
                 Button(Labels.openInBrowser) { NSWorkspace.shared.open(url) }.buttonStyle(.plain)
                     .foregroundStyle(Color.theme(\.muted)).padding(.horizontal, 6).padding(.vertical, 4).hoverable()
-            case .iOSSimulator, nil: EmptyView()
+            case .iOSSimulator, .android, nil: EmptyView()
             }
             Button { app.preview = nil } label: { Image(systemName: "xmark").frame(width: 24, height: 24).contentShape(Rectangle()) }
                 .buttonStyle(.plain).foregroundStyle(Color.theme(\.muted)).hoverable()

@@ -521,7 +521,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The running iOS Simulator beside the session with the cursor, live and touchable. Pressed again, it closes.
     private func showSimulator() {
-        let url = IOSSimulator.booted().first.map { PreviewItem.iOSSimulatorURL($0.udid) }
+        // A running iOS Simulator first, then an Android emulator; the tabs above the screen switch between them.
+        let url = DeviceEntry.all().first?.url
         guard let url else {
             let alert = NSAlert()
             alert.messageText = Labels.noSimulator

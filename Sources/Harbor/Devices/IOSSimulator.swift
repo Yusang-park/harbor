@@ -6,7 +6,7 @@ import ObjectiveC
 /// draws into, shown without a copy, and touches and keys go to it as the Simulator app sends them.
 /// These frameworks are private, so each step checks that what it needs is there.
 @MainActor
-final class IOSSimulator {
+final class IOSSimulator: Device {
     private static let developer = "/Applications/Xcode.app/Contents/Developer"
     private static let coreSimulator = "/Library/Developer/PrivateFrameworks/CoreSimulator.framework/CoreSimulator"
     private static let simulatorKit = "/Applications/Xcode.app/Contents/SharedFrameworks/SimulatorKit.framework/SimulatorKit"
@@ -14,6 +14,7 @@ final class IOSSimulator {
     private static let digitizer: UInt32 = 0x32
 
     let udid: String
+    var id: String { udid }
     let name: String
     private let device: AnyObject
     private let screen: AnyObject
@@ -66,6 +67,17 @@ final class IOSSimulator {
 
     /// The simulator's screen. It changes when the device rotates.
     var surface: IOSurface? { screen.perform(NSSelectorFromString("framebufferSurface"))?.takeUnretainedValue() as? IOSurface }
+
+    /// The surface lives in the simulator's process; handed to Core Animation as it is, it shows black here,
+    /// so each frame is read into a picture.
+    func picture() -> CGImage? {
+        guard let surface else { return nil }
+        surface.lock(options: .readOnly, seed: nil)
+        defer { surface.unlock(options: .readOnly, seed: nil) }
+        let bitmap = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+        return CGContext(data: surface.baseAddress, width: surface.width, height: surface.height, bitsPerComponent: 8,
+                         bytesPerRow: surface.bytesPerRow, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: bitmap.rawValue)?.makeImage()
+    }
 
     private func watchFrames() {
         let damage: @convention(block) (AnyObject?) -> Void = { [weak self] _ in DispatchQueue.main.async { self?.onFrame() } }
