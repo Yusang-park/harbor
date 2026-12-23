@@ -233,6 +233,17 @@ enum Labels {
     static var tomorrow: String { pick("내일", "Tomorrow") }
     static var allDay: String { pick("종일", "All day") }
     static var noTodos: String { pick("할 일이 없습니다.", "Nothing to do.") }
+    static func saveQuestion(_ name: String) -> String { pick("“\(name)”의 변경 내용을 저장할까요?", "Save changes to “\(name)”?") }
+    static func saveAllQuestion(_ count: Int) -> String { pick("파일 \(count)개의 변경 내용을 저장할까요?", "Save changes to \(count) files?") }
+    static var saveDetail: String { pick("저장하지 않으면 변경 내용이 사라집니다.", "Changes you do not save are lost.") }
+    static var doNotSave: String { pick("저장 안 함", "Do not save") }
+    static func fileChanged(_ name: String) -> String { pick("“\(name)” 파일이 편집하는 동안 변경되었습니다.", "“\(name)” changed while you were editing it.") }
+    static var fileChangedDetail: String {
+        pick("덮어쓰면 파일의 새 내용이, 새 내용을 불러오면 편집한 내용이 사라집니다.", "Overwriting loses what is new in the file. Loading it loses your edits.")
+    }
+    static var overwrite: String { pick("덮어쓰기", "Overwrite") }
+    static var loadChanged: String { pick("새 내용 불러오기", "Load the file") }
+    static func fileNotSaved(_ name: String) -> String { pick("“\(name)” 파일을 저장하지 못했습니다.", "“\(name)” could not be saved.") }
     static var openInFinder: String { pick("Finder에서 보기", "Show in Finder") }
     static var noProject: String { pick("프로젝트 없음", "No project") }
 

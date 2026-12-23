@@ -141,6 +141,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return true
             }
             guard app.preview != nil, preview.hasKeys else { return false }
+            if let editor = preview.editor {
+                // Esc first ends the syllable being composed.
+                if shortcut == Shortcut(53, []), editor.text.hasMarkedText() { return false }
+                if editor.handle(shortcut) { return true }
+            }
             if shortcut == settings.shortcuts[.focusLeft] {
                 if let peek { window.makeFirstResponder(peek.view.slot.terminal) } else { restoreFocus() }
                 return true
@@ -163,7 +168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return true
             }
             guard shortcut == Shortcut(53, []) || shortcut == settings.shortcuts[.closeSession] else { return false }
-            app.preview = nil
+            closePreview()
             return true
         }
         shortcuts.onSidebar = { [unowned self] in pressSidebarKey($0) }
@@ -177,9 +182,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NotificationCenter.default.addObserver(forName: .turnOffDevice, object: nil, queue: .main) { [unowned self] _ in
             MainActor.assumeIsolated { turnOffDevice() }
         }
+        NotificationCenter.default.addObserver(forName: .closePreview, object: nil, queue: .main) { [unowned self] _ in
+            MainActor.assumeIsolated { closePreview() }
+        }
+        NotificationCenter.default.addObserver(forName: .saveFile, object: nil, queue: .main) { [unowned self] _ in
+            MainActor.assumeIsolated { preview.editor?.save() }
+        }
         zone.onOpenAutomations = { [unowned self] in openSidebar(.automations) }
         zone.onRenameTab = { [unowned self] in if store.tabs.indices.contains($0) { renameTab(store.tabs[$0]) } }
         zone.onCloseTab = { [unowned self] in if store.tabs.indices.contains($0) { closeTab(store.tabs[$0]) } }
+        dictation.typesBackquote = { [unowned self] in overlayView == nil && window.isKeyWindow && preview.typesBackquote() }
         dictation.fieldTarget = { [unowned self] in overlayView == nil ? nil : window.firstResponder as? NSTextView }
         grid.reload()
         grid.focusTerminal()
@@ -217,6 +229,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         window.saveFrame(usingName: Self.frameName)
         dictation.stop()
+    }
+
+    /// Edits that are not saved are asked about once for all files. One that cannot be written keeps Harbor open and is shown.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let editors = preview.unsaved.values.sorted { $0.url.path < $1.url.path }
+        guard let first = editors.first else { return .terminateNow }
+        let alert = NSAlert()
+        alert.messageText = editors.count == 1 ? Labels.saveQuestion(first.url.lastPathComponent) : Labels.saveAllQuestion(editors.count)
+        let names = editors.count == 1 ? [] : editors.map(\.url.lastPathComponent)
+        alert.informativeText = (names + [Labels.saveDetail]).joined(separator: "\n")
+        [Labels.save, Labels.doNotSave].forEach { alert.addButton(withTitle: $0) }
+        alert.addButton(withTitle: Labels.cancel).keyEquivalent = "\u{1b}"
+        let answer = alert.runModal()
+        if answer == .alertSecondButtonReturn { return .terminateNow }
+        // Closing the window quits too: without quitting it comes back.
+        guard answer == .alertFirstButtonReturn else {
+            window.makeKeyAndOrderFront(nil)
+            return .terminateCancel
+        }
+        for editor in editors where (try? editor.write()) == nil {
+            window.makeKeyAndOrderFront(nil)
+            previewSessionID = store.focusedID
+            app.preview = editor.url
+            editor.save()
+            return .terminateCancel
+        }
+        return .terminateNow
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -618,8 +657,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSWorkspace.shared.open(url)
             return
         }
-        previewSessionID = app.preview == url ? nil : sessionID
-        app.preview = app.preview == url ? nil : url
+        if app.preview == url { return closePreview() }
+        previewSessionID = sessionID
+        app.preview = url
+    }
+
+    /// Closes the pane as the person asked. Edits that are not saved are asked about first; a file that leaves the screen
+    /// in another way, with its session or for another file, keeps them until it is opened again.
+    private func closePreview() {
+        guard let editor = preview.editor else {
+            app.preview = nil
+            return
+        }
+        editor.finish { [unowned self] in app.preview = nil }
     }
 
     private func openSplit(with id: String) {
