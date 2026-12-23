@@ -16,7 +16,6 @@ final class PeekView: NSView, KeyOverlay {
     /// The focus key to the right, into the file beside the session.
     var onFocusRight: () -> Bool = { false }
     private let panel = NSView()
-    private static let sideShare: CGFloat = 0.45
     /// A file opened from this session, shown in the panel beside it rather than behind the panel.
     var side: NSView? {
         didSet {
@@ -64,14 +63,16 @@ final class PeekView: NSView, KeyOverlay {
 
     override func layout() {
         super.layout()
-        let size = NSSize(width: min(1200, bounds.width - 80), height: bounds.height - 80)
+        let widths = PanelWidths(window: bounds.width, hasSide: side != nil)
+        let size = NSSize(width: widths.panel, height: bounds.height - 80)
         panel.frame = NSRect(x: (bounds.width - size.width) / 2, y: 40, width: size.width, height: size.height).integral
         let inner = panel.bounds.insetBy(dx: 1, dy: 1)
         footer.frame = NSRect(x: inner.minX, y: inner.minY, width: inner.width, height: Self.footerHeight)
-        let sideWidth = side == nil ? 0 : (inner.width * Self.sideShare).rounded()
-        // The file lies over the session, which keeps its width and so its scroll.
-        slot.frame = NSRect(x: inner.minX, y: footer.frame.maxY, width: inner.width, height: inner.height - Self.footerHeight)
-        side?.frame = NSRect(x: inner.maxX - sideWidth, y: footer.frame.maxY, width: sideWidth, height: inner.height - Self.footerHeight)
+        let height = inner.height - Self.footerHeight
+        // The panel's border comes off the session alone or with a file, so its width stays the same.
+        let sessionWidth = side == nil ? inner.width : widths.session - 2
+        slot.frame = NSRect(x: inner.minX, y: footer.frame.maxY, width: sessionWidth, height: height)
+        side?.frame = NSRect(x: slot.frame.maxX, y: footer.frame.maxY, width: inner.maxX - slot.frame.maxX, height: height)
     }
 
     /// A click beside the panel closes it.

@@ -63,4 +63,20 @@ final class HarborCoreTests: XCTestCase {
         XCTAssertTrue(cut.hasSuffix("…"))
         XCTAssertEqual(ShortTitle.of(String(repeating: "a", count: 60)).count, 60)
     }
+
+    func testWaitingPanelGrowsForAFileAndKeepsTheSessionWidth() {
+        let alone = PanelWidths(window: 2560, hasSide: false), beside = PanelWidths(window: 2560, hasSide: true)
+        XCTAssertEqual(alone.panel, 1200)
+        XCTAssertEqual(beside.session, alone.session)
+        XCTAssertGreaterThan(beside.panel, alone.panel)
+    }
+
+    func testWaitingPanelSharesTheRoomInANarrowWindow() {
+        for window in [900.0, 1280, 1512, 1800, 2200] {
+            let widths = PanelWidths(window: window, hasSide: true)
+            XCTAssertLessThanOrEqual(widths.panel, window - 80)
+            XCTAssertGreaterThan(widths.session, widths.side)
+            XCTAssertGreaterThan(widths.side, 0)
+        }
+    }
 }
