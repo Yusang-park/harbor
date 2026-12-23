@@ -29,4 +29,8 @@ final class AppState: ObservableObject {
     @Published var isFullScreen = false
     /// A file shown beside the sessions.
     @Published var preview: URL?
+    /// Files with edits that are not saved.
+    @Published var unsaved: Set<URL> = []
+    /// Phones that were told to turn off and are still at it.
+    @Published var turningOff: Set<URL> = []
 }

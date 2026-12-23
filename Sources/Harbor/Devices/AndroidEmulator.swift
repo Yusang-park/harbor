@@ -7,11 +7,10 @@ import AppKit
 final class AndroidEmulator: Device {
     let avd: String
     var id: String { avd }
-    var onFrame: () -> Void = {}
+    let frames: DeviceFrames
+    private let shared: AndroidFrames
     private let bridge = Process()
     private let input = Pipe()
-    private var frames: UnsafeMutableRawPointer?
-    private var frame: (width: Int, height: Int, slot: Int)?
     private var lineBuffer = Data()
 
     private static let sdk = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Android/sdk")
@@ -31,6 +30,9 @@ final class AndroidEmulator: Device {
         }
         .sorted { $0.name < $1.name }
     }
+
+    /// The emulators running now that can be shown.
+    static func running() -> Set<String> { Set(runningPorts().keys) }
 
     /// The gRPC ports of the emulators running now, by emulator.
     private static func runningPorts() -> [String: Int] {
@@ -123,7 +125,8 @@ final class AndroidEmulator: Device {
         let mapped = mmap(nil, Self.slotSize * 2, PROT_READ, MAP_SHARED, handle, 0)
         close(handle)
         guard let mapped, mapped != MAP_FAILED else { throw Failure.notStarted }
-        frames = mapped
+        shared = AndroidFrames(memory: mapped, slotSize: Self.slotSize)
+        frames = shared
 
         bridge.executableURL = python
         bridge.arguments = ["-I", script.path, String(port), file.path, String(Self.slotSize), Self.support.appending(path: "stubs").path,
@@ -147,19 +150,8 @@ final class AndroidEmulator: Device {
             lineBuffer.removeSubrange(lineBuffer.startIndex...end)
             guard let fields = try? JSONSerialization.jsonObject(with: line) as? [String: Int],
                   let width = fields["width"], let height = fields["height"], let slot = fields["slot"] else { continue }
-            frame = (width, height, slot)
-            onFrame()
+            shared.show(width: width, height: height, slot: slot)
         }
-    }
-
-    func picture() -> CGImage? {
-        guard let frame, let frames else { return nil }
-        let bytes = frame.width * frame.height * 4
-        guard bytes <= Self.slotSize, let copy = CFDataCreate(nil, frames.advanced(by: frame.slot * Self.slotSize).assumingMemoryBound(to: UInt8.self), bytes),
-              let provider = CGDataProvider(data: copy) else { return nil }
-        return CGImage(width: frame.width, height: frame.height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: frame.width * 4,
-                       space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
-                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 
     func touch(_ type: NSEvent.EventType, at share: CGPoint) {
@@ -174,6 +166,8 @@ final class AndroidEmulator: Device {
         if let text = event.characters, !text.isEmpty { send(["text": text]) }
     }
 
+    func releaseKeys() {}
+
     private func send(_ command: [String: Any]) {
         guard bridge.isRunning, var line = try? JSONSerialization.data(withJSONObject: command) else { return }
         line.append(10)
@@ -183,7 +177,6 @@ final class AndroidEmulator: Device {
     /// Ends the bridge; the emulator keeps running, as a simulator does when its window closes.
     func stop() {
         if bridge.isRunning { bridge.terminate() }
-        if let frames { munmap(frames, Self.slotSize * 2) }
-        frames = nil
+        shared.close()
     }
 }

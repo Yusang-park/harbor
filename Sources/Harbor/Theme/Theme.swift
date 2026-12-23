@@ -34,6 +34,8 @@ struct Theme {
         return NSColor(srgbRed: mix(base.redComponent), green: mix(base.greenComponent), blue: mix(base.blueComponent), alpha: 1)
     }
 
+    static let fontName = "JetBrainsMono Nerd Font"
+
     static func registerFonts() {
         let files = (try? FileManager.default.contentsOfDirectory(at: Paths.fonts, includingPropertiesForKeys: nil)) ?? []
         CTFontManagerRegisterFontURLs(files as CFArray, .process, true, nil)
@@ -57,5 +59,5 @@ extension Color {
 }
 
 extension Font {
-    static func mono(_ size: CGFloat) -> Font { .custom("JetBrainsMono Nerd Font", size: size) }
+    static func mono(_ size: CGFloat) -> Font { .custom(Theme.fontName, size: size) }
 }

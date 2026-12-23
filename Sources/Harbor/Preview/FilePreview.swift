@@ -3,14 +3,14 @@ import Quartz
 import WebKit
 import SwiftUI
 
-/// Shown beside the sessions: a file (images, PDFs, text and anything else Quick Look can show),
+/// Shown beside the sessions: a text file to edit, another file (images, PDFs and anything else Quick Look can show),
 /// a web page, or a simulator's screen.
 @MainActor
 final class FilePreview: NSView {
     static let headerHeight: CGFloat = 37
     private let header: NSHostingView<FilePreviewHeader>
     private let preview = QLPreviewView(frame: .zero, style: .normal)!
-    /// A web page or a simulator's screen, in place of the file view.
+    /// An editor, a web page or a simulator's screen, in place of the file view.
     private var other: NSView? {
         didSet {
             if oldValue !== other { oldValue?.removeFromSuperview() }
@@ -42,12 +42,34 @@ final class FilePreview: NSView {
         MainActor.assumeIsolated { self?.reload() }
     }
 
+    /// The text file shown, open for editing.
+    var editor: FileEditor? { other as? FileEditor }
+
+    /// Editors with edits that are not saved. They are kept as they are, cursor and undo included, until the file is shown again.
+    private(set) var unsaved: [URL: FileEditor] = [:] { didSet { app.unsaved = Set(unsaved.keys) } }
+
+    private func openEditor(_ file: URL) -> FileEditor? {
+        if editor?.url == file { return editor }
+        if let kept = unsaved[file] { return kept }
+        guard let editor = FileEditor(file) else { return nil }
+        editor.onEdited = { [weak self, unowned editor] in self?.unsaved[file] = editor.isEdited ? editor : nil }
+        return editor
+    }
+
+    /// The backquote is the dictation key everywhere else; in a file it is a letter code and Markdown cannot do without.
+    func typesBackquote() -> Bool {
+        guard editor != nil, let field = window?.firstResponder as? NSTextView, field.isDescendant(of: self) else { return false }
+        (field as? CodeTextView)?.finishComposing()
+        field.insertText("`", replacementRange: field.selectedRange())
+        return true
+    }
+
     func show(_ url: URL?) {
         _ = reloadObserver
         switch url.map(PreviewItem.init) {
         case .file(let file):
-            other = nil
-            preview.previewItem = file as NSURL
+            other = openEditor(file)
+            preview.previewItem = other == nil ? file as NSURL : nil
         case .web(let page):
             preview.previewItem = nil
             let web = other as? WKWebView ?? WKWebView()
@@ -74,8 +96,12 @@ final class FilePreview: NSView {
     /// ⌘R loads the open page again.
     func reload() { (other as? WKWebView)?.reload() }
 
+    /// Whether the phone took the key to edit its text.
+    func editsOnDevice(_ event: NSEvent) -> Bool { (other as? DeviceScreenView)?.edit(event) == true }
+
     /// The simulator's screen or the web page takes the keys, so typing goes to it.
-    func takeKeys() { window?.makeFirstResponder(other ?? self) }
+    /// Without one that takes them, a file or a message in its place, the pane keeps them itself, so ⌘W is not the session's.
+    func takeKeys() { window?.makeFirstResponder(editor?.text ?? other.flatMap { $0.acceptsFirstResponder ? $0 : nil } ?? self) }
 
     /// A click on the file gives it the keys, so Esc or ⌘W closes the file alone.
     var hasKeys: Bool { (window?.firstResponder as? NSView)?.isDescendant(of: self) == true }
@@ -97,7 +123,8 @@ final class FilePreview: NSView {
             NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
                 guard let self, event.window === window, !self.isHiddenOrHasHiddenAncestor,
                       self.bounds.contains(self.convert(event.locationInWindow, from: nil)) else { return event }
-                window.makeFirstResponder(self)
+                // A page or phone that has them already keeps them: losing them for a moment takes the cursor out of the text being typed.
+                if !self.hasKeys { self.takeKeys() }
                 return event
             }
         }
@@ -153,6 +180,9 @@ extension FilePreview: WKNavigationDelegate {
 extension Notification.Name {
     /// The header's reload button, heard by the pane that shows the page.
     static let reloadPage = Notification.Name("HarborReloadPage")
+    /// The header's save button, and its × that closes the pane, heard by the app.
+    static let saveFile = Notification.Name("HarborSaveFile")
+    static let closePreview = Notification.Name("HarborClosePreview")
     /// The header's button that turns the shown phone off, heard by the app.
     static let turnOffDevice = Notification.Name("HarborTurnOffDevice")
 }
@@ -162,7 +192,7 @@ struct FilePreviewHeader: View {
 
     private var title: String {
         switch app.preview.map(PreviewItem.init) {
-        case .file(let url): url.lastPathComponent
+        case .file(let url): (app.unsaved.contains(url) ? "● " : "") + url.lastPathComponent
         case .web(let url): url.absoluteString
         case .iOSSimulator, .android, nil: ""
         }
@@ -171,17 +201,17 @@ struct FilePreviewHeader: View {
     var body: some View {
         HStack(spacing: 16) {
             if let shown = app.preview, PreviewItem(shown).isDevice {
-                // One tab for each phone: running iOS Simulators and every Android emulator. The open one is marked;
+                // One tab for each phone: running iOS Simulators and every Android emulator, dim while off. The open one is marked;
                 // ⌘⇧← and ⌘⇧→ go along them while the screen has the keys.
                 HStack(spacing: 4) {
                     Text("⌘⇧←→").foregroundStyle(Color.theme(\.dim)).padding(.trailing, 4)
-                    ForEach(DeviceEntry.all()) { device in
+                    ForEach(DeviceEntry.all(turningOff: app.turningOff)) { device in
                         Button { app.preview = device.url } label: {
                             Text(device.name).lineLimit(1).padding(.horizontal, 10).padding(.vertical, 4)
                                 .background(device.url == shown ? Color.theme(\.raised) : .clear)
                                 .overlay(alignment: .bottom) { if device.url == shown { Color.theme(\.accent).frame(height: 2) } }
                         }
-                        .buttonStyle(.plain).foregroundStyle(Color.theme(device.url == shown ? \.text : \.muted)).hoverable()
+                        .buttonStyle(.plain).foregroundStyle(Color.theme(device.url == shown ? \.text : device.isRunning ? \.muted : \.dim)).hoverable()
                     }
                 }
             } else {
@@ -190,6 +220,10 @@ struct FilePreviewHeader: View {
             Spacer()
             switch app.preview.map(PreviewItem.init) {
             case .file(let url):
+                if app.unsaved.contains(url) {
+                    Button(Labels.save + "  ⌘S") { NotificationCenter.default.post(name: .saveFile, object: nil) }.buttonStyle(.plain)
+                        .foregroundStyle(Color.theme(\.accent)).padding(.horizontal, 6).padding(.vertical, 4).hoverable()
+                }
                 Button(Labels.openInFinder + "  ⌘O") { NSWorkspace.shared.activateFileViewerSelecting([url]) }.buttonStyle(.plain)
                     .foregroundStyle(Color.theme(\.muted)).padding(.horizontal, 6).padding(.vertical, 4).hoverable()
             case .web(let url):
@@ -204,7 +238,7 @@ struct FilePreviewHeader: View {
                     .foregroundStyle(Color.theme(\.muted)).padding(.horizontal, 6).padding(.vertical, 4).hoverable()
             case nil: EmptyView()
             }
-            Button { app.preview = nil } label: { Image(systemName: "xmark").frame(width: 24, height: 24).contentShape(Rectangle()) }
+            Button { NotificationCenter.default.post(name: .closePreview, object: nil) } label: { Image(systemName: "xmark").frame(width: 24, height: 24).contentShape(Rectangle()) }
                 .help("Esc")
                 .buttonStyle(.plain).foregroundStyle(Color.theme(\.muted)).hoverable()
         }

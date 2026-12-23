@@ -30,6 +30,9 @@ final class Dictation {
     private var phase = Phase.idle
     /// The text field of an open window, if one has the cursor.
     var fieldTarget: () -> NSTextView? = { nil }
+    /// Where the backquote is a letter, it is typed instead of starting dictation. False when it is not typed anywhere.
+    var typesBackquote: () -> Bool = { false }
+    private static let backquote = Shortcut(50, [])
     private var hotKey: EventHotKeyRef?
     private var escapeMonitor: Any?
     private static var shared: Dictation?
@@ -88,7 +91,9 @@ final class Dictation {
 
     private func toggle() {
         switch phase {
-        case .idle: begin()
+        case .idle:
+            if NSApp.isActive, settings.shortcuts[.dictate] == Self.backquote, typesBackquote() { return }
+            begin()
         case .recording(let destination): finish(destination)
         }
     }
