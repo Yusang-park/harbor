@@ -74,8 +74,12 @@ final class FilePreview: NSView {
     /// ⌘R loads the open page again.
     func reload() { (other as? WKWebView)?.reload() }
 
+    /// Whether the phone took the key to edit its text.
+    func editsOnDevice(_ event: NSEvent) -> Bool { (other as? DeviceScreenView)?.edit(event) == true }
+
     /// The simulator's screen or the web page takes the keys, so typing goes to it.
-    func takeKeys() { window?.makeFirstResponder(other ?? self) }
+    /// Without one that takes them, a file or a message in its place, the pane keeps them itself, so ⌘W is not the session's.
+    func takeKeys() { window?.makeFirstResponder(other.flatMap { $0.acceptsFirstResponder ? $0 : nil } ?? self) }
 
     /// A click on the file gives it the keys, so Esc or ⌘W closes the file alone.
     var hasKeys: Bool { (window?.firstResponder as? NSView)?.isDescendant(of: self) == true }
@@ -97,7 +101,8 @@ final class FilePreview: NSView {
             NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
                 guard let self, event.window === window, !self.isHiddenOrHasHiddenAncestor,
                       self.bounds.contains(self.convert(event.locationInWindow, from: nil)) else { return event }
-                window.makeFirstResponder(self)
+                // A page or phone that has them already keeps them: losing them for a moment takes the cursor out of the text being typed.
+                if !self.hasKeys { self.takeKeys() }
                 return event
             }
         }
@@ -171,17 +176,17 @@ struct FilePreviewHeader: View {
     var body: some View {
         HStack(spacing: 16) {
             if let shown = app.preview, PreviewItem(shown).isDevice {
-                // One tab for each phone: running iOS Simulators and every Android emulator. The open one is marked;
+                // One tab for each phone: running iOS Simulators and every Android emulator, dim while off. The open one is marked;
                 // ⌘⇧← and ⌘⇧→ go along them while the screen has the keys.
                 HStack(spacing: 4) {
                     Text("⌘⇧←→").foregroundStyle(Color.theme(\.dim)).padding(.trailing, 4)
-                    ForEach(DeviceEntry.all()) { device in
+                    ForEach(DeviceEntry.all(turningOff: app.turningOff)) { device in
                         Button { app.preview = device.url } label: {
                             Text(device.name).lineLimit(1).padding(.horizontal, 10).padding(.vertical, 4)
                                 .background(device.url == shown ? Color.theme(\.raised) : .clear)
                                 .overlay(alignment: .bottom) { if device.url == shown { Color.theme(\.accent).frame(height: 2) } }
                         }
-                        .buttonStyle(.plain).foregroundStyle(Color.theme(device.url == shown ? \.text : \.muted)).hoverable()
+                        .buttonStyle(.plain).foregroundStyle(Color.theme(device.url == shown ? \.text : device.isRunning ? \.muted : \.dim)).hoverable()
                     }
                 }
             } else {

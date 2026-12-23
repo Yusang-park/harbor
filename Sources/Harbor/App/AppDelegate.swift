@@ -106,6 +106,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // A clicked file closes on Esc or ⌘W by itself, without asking.
         shortcuts.first = { [unowned self] event in
             let shortcut = Shortcut(event)
+            // ⌘W held down closes one thing; pressed again as a phone turns off, it does not go on to the session.
+            if shortcut == settings.shortcuts[.closeSession], event.isARepeat || !preview.hasKeys,
+               closeKey.ignores(at: event.timestamp, isRepeat: event.isARepeat) { return true }
+            if settings.action(for: shortcut) == nil, preview.editsOnDevice(event) { return true }
             // The todo editor beside the sidebar keeps the typing keys, but not the sidebar's own keys.
             if overlayIsDocked, overlayView != nil {
                 if shortcut == settings.shortcuts[.toggleSidebar] { closeSidebar(); return true }
@@ -118,7 +122,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // On a phone's screen ⌘⇧← and ⌘⇧→ go along the phone tabs, as on the sidebar's tabs; left of the first is the session.
             if let shown = app.preview, PreviewItem(shown).isDevice, preview.hasKeys,
                let action = settings.action(for: shortcut), [.focusLeft, .focusRight].contains(action) {
-                let devices = DeviceEntry.all().map(\.url)
+                let devices = DeviceEntry.all(turningOff: app.turningOff).map(\.url)
                 let index = devices.firstIndex(of: shown) ?? 0
                 let next = index + (action == .focusRight ? 1 : -1)
                 guard devices.indices.contains(next) else {
@@ -424,21 +428,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ]
     }
 
-    /// Turns the shown phone off and closes the pane: an iOS Simulator shuts down, an Android emulator saves and quits.
+    private var closeKey = CloseKeyGuard()
+
+    /// Turns the shown phone off, and that alone: an iOS Simulator shuts down, an Android emulator saves and quits.
+    /// The pane goes on to the next phone that runs, and closes after the last one.
     private func turnOffDevice() {
-        guard let shown = app.preview else { return }
-        switch PreviewItem(shown) {
-        case .iOSSimulator(let udid):
-            let simctl = Process()
-            simctl.executableURL = URL(filePath: "/usr/bin/xcrun")
-            simctl.arguments = ["simctl", "shutdown", udid]
-            try? simctl.run()
-        case .android(let avd):
-            DispatchQueue.global().async { AndroidEmulator.shutDown(avd) }
-        case .file, .web: return
+        guard let shown = app.preview, PreviewItem(shown).isDevice else { return }
+        let next = DeviceTabs.next(after: shown, in: DeviceEntry.all(turningOff: app.turningOff).map { ($0.url, $0.isRunning) })
+        app.turningOff.insert(shown)
+        DispatchQueue.global().async { [weak self] in
+            switch PreviewItem(shown) {
+            case .iOSSimulator(let udid): IOSSimulator.shutDown(udid)
+            case .android(let avd): AndroidEmulator.shutDown(avd)
+            case .file, .web: break
+            }
+            DispatchQueue.main.async { self?.app.turningOff.remove(shown) }
         }
-        app.preview = nil
-        restoreFocus()
+        app.preview = next
+        closeKey.turnedOff(at: ProcessInfo.processInfo.systemUptime)
     }
 
     /// Moves the focused session to the tab beside its own; past the last tab it gets a new one.
@@ -583,7 +590,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The running iOS Simulator beside the session with the cursor, live and touchable. Pressed again, it closes.
     private func showSimulator() {
         // A running iOS Simulator first, then an Android emulator; the tabs above the screen switch between them.
-        let url = DeviceEntry.all().first?.url
+        let url = DeviceEntry.all(turningOff: app.turningOff).first?.url
         guard let url else {
             let alert = NSAlert()
             alert.messageText = Labels.noSimulator

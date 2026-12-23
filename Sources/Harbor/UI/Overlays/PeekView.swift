@@ -89,7 +89,7 @@ final class PeekView: NSView, KeyOverlay {
         }
         switch shortcut {
         case settings.shortcuts[.nextWaiting]: store.openNextWaiting()
-        case settings.shortcuts[.closeSession]: onEndSession()
+        case settings.shortcuts[.closeSession]: if !event.isARepeat { onEndSession() }
         case settings.shortcuts[.dismissWaiting]:
             store.dismissWaiting(slot.sessionID)
             onClose()
