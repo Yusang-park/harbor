@@ -14,6 +14,8 @@ struct Session: Codable, Identifiable, Equatable {
     var lastActive: Date?
     /// The Claude settings folder the session started with. Nil for the default `~/.claude`.
     var account: String?
+    /// The reply or question the person dismissed. It does not wait again until the agent moves on.
+    var dismissed: DismissedWait?
 
     static func make(in folder: String) -> Session {
         Session(id: "h-" + UUID().uuidString.prefix(8).lowercased(), folder: folder, customName: nil, conversation: nil, isPlaced: nil, longTermSince: nil, lastActive: nil,

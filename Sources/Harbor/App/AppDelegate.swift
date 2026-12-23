@@ -572,7 +572,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func deleteAutomation(_ automation: Automation) {
         let alert = NSAlert()
         alert.messageText = Labels.deleteQuestion
-        alert.informativeText = "\(automation.name)\n\(Labels.deleteDetail)"
+        alert.informativeText = "\(ShortTitle.of(automation.name))\n\(Labels.deleteDetail)"
         alert.addButton(withTitle: Labels.delete)
         alert.addButton(withTitle: Labels.cancel).keyEquivalent = "\u{1b}"
         alert.beginSheetModal(for: window) { [unowned self] response in
@@ -814,7 +814,7 @@ extension AppDelegate: SessionActions {
         guard count > 0 else { return store.closeTab(tab.id) }
         let alert = NSAlert()
         alert.messageText = Labels.closeTabQuestion
-        alert.informativeText = "\(store.title(of: tab))\n\(Labels.closeTabDetail(count))"
+        alert.informativeText = "\(ShortTitle.of(store.title(of: tab)))\n\(Labels.closeTabDetail(count))"
         alert.addButton(withTitle: Labels.close)
         alert.addButton(withTitle: Labels.cancel).keyEquivalent = "\u{1b}"
         alert.beginSheetModal(for: window) { [store, grid] response in
@@ -826,7 +826,7 @@ extension AppDelegate: SessionActions {
     func close(_ sessionID: String) {
         let alert = NSAlert()
         alert.messageText = Labels.closeQuestion
-        alert.informativeText = "\(store.title(of: sessionID))\n\(Labels.closeDetail)"
+        alert.informativeText = "\(ShortTitle.of(store.title(of: sessionID)))\n\(Labels.closeDetail)"
         alert.addButton(withTitle: Labels.close)
         alert.addButton(withTitle: Labels.cancel).keyEquivalent = "\u{1b}"
         alert.beginSheetModal(for: window) { [store, grid] response in

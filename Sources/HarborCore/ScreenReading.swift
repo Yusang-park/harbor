@@ -5,6 +5,8 @@ public struct ScreenReading: Equatable {
     public var isWorking = false
     /// A menu is open and waits for a choice, such as a permission prompt.
     public var showsChoice = false
+    /// All that the menu asks about, without its options. Permission prompts often share the same last question.
+    public var choiceText = ""
     public var endsWithQuestion = false
     /// The last sentence of the reply, or the question above a menu.
     public var note = ""
@@ -36,6 +38,7 @@ public struct ScreenReading: Equatable {
             result.showsChoice = true
             let question = tail[..<first].last { $0.hasSuffix("?") } ?? tail[..<first].last { !$0.isEmpty }
             result.note = question.map(clean) ?? ""
+            result.choiceText = textAbove(menu: first, in: tail)
             return result
         }
         if AgentTitle.isWorking(title) || tail.contains(where: {
@@ -58,6 +61,14 @@ public struct ScreenReading: Equatable {
             ($0.count > 10 && $0.allSatisfy { $0 == "─" }) || $0.range(of: #"^[❯›](\s+\D|\s*$)"#, options: .regularExpression) != nil
         }
         return tail[(cursor + 1)...].contains(where: isInputBox) ? nil : cursor
+    }
+
+    /// From the rule above a menu to its first option, so moving the cursor in the menu changes nothing.
+    private static func textAbove(menu cursor: Int, in tail: [String]) -> String {
+        let firstOption = tail[...cursor].lastIndex { $0.range(of: #"^([❯›]\s*)?1\.\s"#, options: .regularExpression) != nil } ?? cursor
+        let above = tail[..<firstOption]
+        let rule = above.lastIndex { $0.count > 10 && $0.allSatisfy { $0 == "─" } }
+        return above[(rule.map { $0 + 1 } ?? 0)...].joined(separator: "\n")
     }
 
     private static func lastSentence(_ lines: [String]) -> String {

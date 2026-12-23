@@ -19,4 +19,48 @@ final class HarborCoreTests: XCTestCase {
     func testShellQuote() {
         XCTAssertEqual(shellQuote("/a b/it's"), "'/a b/it'\\''s'")
     }
+
+    private func reply(_ text: String, finish: String = "✻ Baked for 4s · done 7:12 PM") -> ScreenReading {
+        let rule = String(repeating: "─", count: 40)
+        return ScreenReading.read("⏺ \(text)\n\n\(finish)\n\n\(rule)\n❯ \n\(rule)\n", title: "✳ task")
+    }
+
+    private func permission(_ command: String, cursor: Int = 1) -> ScreenReading {
+        let options = ["Yes", "No"].enumerated().map { ($0.offset + 1 == cursor ? "❯ " : "  ") + "\($0.offset + 1). \($0.element)" }
+        let rule = String(repeating: "─", count: 40)
+        return ScreenReading.read("\(rule)\nBash command\n\n\(command)\n\nDo you want to proceed?\n" + options.joined(separator: "\n"), title: "✳ task")
+    }
+
+    func testDismissedReplyStaysDismissedAfterItIsSavedAndLoaded() throws {
+        let saved = try JSONEncoder().encode(XCTUnwrap(DismissedWait(reply("Shall I deploy it?"))))
+        let dismissed = try JSONDecoder().decode(DismissedWait.self, from: saved)
+        XCTAssertTrue(dismissed.covers(reply("Shall I deploy it?")))
+        XCTAssertTrue(dismissed.covers(reply("Shall I\ndeploy it?")), "wrapped at another width")
+        XCTAssertTrue(dismissed.covers(reply("Shall I deploy it?", finish: "")), "reopened without a finish line")
+    }
+
+    func testNewReplyWaitsAfterADismissal() throws {
+        let dismissed = try XCTUnwrap(DismissedWait(reply("Shall I deploy it?")))
+        XCTAssertFalse(dismissed.covers(reply("Shall I delete it?")))
+        XCTAssertFalse(dismissed.covers(reply("Shall I deploy it?", finish: "✻ Baked for 9s · done 7:40 PM")))
+    }
+
+    func testDismissedMenuWaitsAgainOnlyForAnotherRequest() throws {
+        let dismissed = try XCTUnwrap(DismissedWait(permission("ls")))
+        XCTAssertTrue(dismissed.covers(permission("ls", cursor: 2)))
+        XCTAssertFalse(dismissed.covers(permission("rm notes.txt")))
+    }
+
+    func testNothingToDismissWhileWorking() {
+        XCTAssertNil(DismissedWait(ScreenReading.read("⏺ Reading", title: "⠹ task")))
+    }
+
+    func testLongTitlesAreCutForDialogs() {
+        XCTAssertEqual(ShortTitle.of("Fix login"), "Fix login")
+        XCTAssertEqual(ShortTitle.of("Fix\n\nlogin"), "Fix login")
+        let cut = ShortTitle.of(String(repeating: "긴 제목 ", count: 200))
+        XCTAssertLessThanOrEqual(cut.count, 60)
+        XCTAssertTrue(cut.hasSuffix("…"))
+        XCTAssertEqual(ShortTitle.of(String(repeating: "a", count: 60)).count, 60)
+    }
 }

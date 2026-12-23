@@ -62,6 +62,7 @@ final class WorkspaceStore: ObservableObject {
     private var readSessions: Set<String> = []
     private var agents: Set<String> = []
     private var finishLines: [String: String] = [:]
+    private var readings: [String: ScreenReading] = [:]
     /// Reopened conversations show old replies first. Those are not news.
     private var reopened: Set<String> = []
     private var awake: NSObjectProtocol?
@@ -306,6 +307,7 @@ final class WorkspaceStore: ObservableObject {
         statuses[id] = nil
         liveTitles[id] = nil
         notes[id] = nil
+        readings[id] = nil
         waiting.removeAll { $0.id == id }
         onRemove(id)
         changed()
@@ -363,6 +365,10 @@ final class WorkspaceStore: ObservableObject {
         if id.hasPrefix(Self.automationPrefix) { return onDismissAutomation(String(id.dropFirst(Self.automationPrefix.count))) }
         statuses[id] = .idle
         waiting.removeAll { $0.id == id }
+        if let reading = readings[id], let dismissed = DismissedWait(reading) {
+            sessions[id]?.dismissed = dismissed
+            save()
+        }
     }
 
     private func changed() {
@@ -422,8 +428,12 @@ final class WorkspaceStore: ObservableObject {
             if item.conversation != nil || !item.isAgent { nextSessions[id]!.conversation = item.conversation }
             // A question already on screen when Harbor opens still waits for its answer.
             let isFirstLook = !item.reading.note.isEmpty && readSessions.insert(id).inserted
-            let status: SessionStatus = isFirstLook && item.reading.endsWithQuestion ? .ask : .next(from: finishedSinceLastLook(id, item) ? .working : statuses[id, default: .idle], reading: item.reading,
+            readings[id] = item.reading
+            if item.reading.isWorking { nextSessions[id]!.dismissed = nil }
+            let read: SessionStatus = isFirstLook && item.reading.endsWithQuestion ? .ask : .next(from: finishedSinceLastLook(id, item) ? .working : statuses[id, default: .idle], reading: item.reading,
                                             isFocused: NSApp.isActive && focusedID == id)
+            let isDismissed = read.isWaiting && nextSessions[id]!.dismissed?.covers(item.reading) == true
+            let status = isDismissed ? .idle : read
             nextStatuses[id] = status
             nextTitles[id] = displayTitle(item.pane)
             if !item.reading.note.isEmpty { nextNotes[id] = item.reading.note }
@@ -454,15 +464,15 @@ final class WorkspaceStore: ObservableObject {
     /// Catches replies that started and ended between two looks at the screen.
     private func finishedSinceLastLook(_ id: String, _ item: Live) -> Bool {
         let line = item.reading.finishLine
-        guard item.isAgent, !item.reading.isWorking, !item.reading.showsChoice, line != finishLines[id] else { return false }
+        // A line that is hidden for a moment, such as behind a menu, is not a new one when it shows again.
+        guard item.isAgent, !item.reading.isWorking, !item.reading.showsChoice, !line.isEmpty, line != finishLines[id] else { return false }
         if reopened.contains(id) {
-            if line.isEmpty { return false }
             reopened.remove(id)
             finishLines[id] = line
             return false
         }
         finishLines[id] = line
-        return !line.isEmpty
+        return true
     }
 
     /// tmux reports the host name until a program sets a title.
