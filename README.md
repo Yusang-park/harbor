@@ -169,3 +169,7 @@ Copy `dist/Harbor.app` to `~/Applications`. macOS asks for microphone access the
 | On-screen wording | `Sources/Harbor/App/Labels.swift` |
 | Font and colors | your Ghostty config (`~/.config/ghostty/config`) |
 | tmux behavior | `Resources/tmux.conf` |
+
+## License
+
+[MIT](LICENSE). Ghostty and the JetBrains Mono font, which Harbor includes, keep their own licenses.

@@ -169,3 +169,7 @@ swift test                                     # 핵심 테스트 실행
 | 화면 문구 | `Sources/Harbor/App/Labels.swift` |
 | 글꼴과 색상 | Ghostty 설정 파일(`~/.config/ghostty/config`) |
 | tmux 동작 | `Resources/tmux.conf` |
+
+## 라이선스
+
+[MIT](LICENSE) 라이선스를 따릅니다. Harbor에 포함된 Ghostty와 JetBrains Mono 글꼴에는 각각의 라이선스가 적용됩니다.
