@@ -95,9 +95,18 @@ Harbor keeps its own todo list on the Mac, in the order to work through: work in
 
 ### Automations
 
-An automation runs `claude -p` in its folder at a set time, either on chosen weekdays or once on a given day. It runs in the background and only reads and reports: it never changes files, publishes or sends anything. The first line of a report is its result, and new reports appear among the waiting sessions. A one-time automation leaves the list the day after its report is read.
+An automation runs `claude -p` in its folder at a set time, either on chosen weekdays or once on a given day. It runs in the background and only reads, searches the web and reports: it never changes files, publishes or sends anything. The first line of a report is its result, and new reports appear among the waiting sessions. It has no shell or file editing, even when your Claude settings allow them, so it cannot run `git` or other commands. A one-time automation leaves the list the day after its report is read.
 
 `Enter` continues a run's conversation in a new session, `R` runs an automation now, `N` adds one, `E` edits it and `Delete` removes it. A run missed while the Mac was asleep happens once when it wakes.
+
+An agent in a session can add one too, and it joins the list of the Harbor that is running:
+
+```sh
+ln -s ~/Applications/Harbor.app/Contents/MacOS/Harbor ~/.local/bin/harbor   # once
+harbor automation add --name "Search check" --time 10:00 --day 2027-01-28 "Search for example.com and report its rank."
+```
+
+`--weekdays mon,thu` repeats it on those days, and without a day it runs every day. `--group` and `--folder` are optional; the folder is the current one.
 
 ### Long-term sessions
 

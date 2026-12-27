@@ -20,6 +20,8 @@ enum Paths {
     static let fonts = resources.appending(path: "fonts")
     static let attachments = support.appending(path: "attachments")
     static let automations = support.appending(path: "automations.json")
+    /// Automations added from a session, until Harbor takes them into its list.
+    static let automationRequests = support.appending(path: "automation-requests")
     static let todos = support.appending(path: "todos.json")
     static let accounts = support.appending(path: "accounts.json")
     static let claudeAccounts = support.appending(path: "claude-accounts")

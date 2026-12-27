@@ -6,11 +6,16 @@ import HarborCore
 final class AutomationStore: ObservableObject {
     private static let keptRuns = 20
     private static let runLimit: TimeInterval = 30 * 60
+    /// Nobody is there to allow a tool while it runs. Searching the web only reads.
+    private static let allowedTools = "WebSearch"
+    /// Taken away even when the person's or the project's Claude settings allow them, such as `git push`: what a web page
+    /// says must not reach a file or a command.
+    private static let deniedTools = "Bash,Edit,Write,NotebookEdit"
     private static var rules: String { """
     You run on a schedule in the background, and nobody watches you work. The person reads only your final reply, as a report.
     Start the reply with one line of at most 30 characters that states the result, such as "Approved, waiting to release" or "No change". \
     Then give the details in a few short lines. Write the report in \(Language.current.reportLanguage).
-    Only look and report. Do not change files, publish, send messages or buy anything, even if the task seems to call for it; \
+    You can search the web. Only look and report. Do not change files, publish, send messages or buy anything, even if the task seems to call for it; \
     say in the report what the person should do instead.
 
     Task:
@@ -27,6 +32,10 @@ final class AutomationStore: ObservableObject {
 
     func start() {
         load()
+        takeRequests()
+        DistributedNotificationCenter.default().addObserver(forName: AutomationInbox.arrived, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.takeRequests() }
+        }
         timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.runDue() }
         }
@@ -47,6 +56,14 @@ final class AutomationStore: ObservableObject {
         if let index = automations.firstIndex(where: { $0.id == automation.id }) { automations[index] = automation }
         else { automations.append(automation) }
         persist()
+    }
+
+    /// A request keeps its id, so one read twice is still one automation.
+    private func takeRequests() {
+        AutomationInbox.empty { request in
+            save(Automation(id: request.id, name: request.name, group: request.group ?? Labels.automations, folder: request.folder,
+                            instruction: request.instruction, schedule: request.schedule, created: Date(), runs: []))
+        }
     }
 
     func delete(_ id: String) {
@@ -76,7 +93,8 @@ final class AutomationStore: ObservableObject {
         guard let automation = automation(id), !running.contains(id) else { return }
         running.insert(id)
         let started = Date()
-        let arguments = [Self.rules + automation.instruction, "--permission-mode", "default"]
+        let arguments = [Self.rules + automation.instruction, "--permission-mode", "default", "--allowedTools", Self.allowedTools,
+                         "--disallowedTools", Self.deniedTools]
         ClaudeTask.run(arguments, in: URL(filePath: automation.folder), waitsForConnections: true, limit: Self.runLimit) { [weak self] output in
             guard let self else { return }
             running.remove(id)
