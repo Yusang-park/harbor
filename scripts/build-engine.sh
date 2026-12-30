@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Fetches Ghostty and Zig into vendor/ and builds the terminal engine.
+# Fetches Ghostty and Zig into vendor/ and builds the terminal engine with Harbor's patch.
 # Needs Xcode and its Metal toolchain: xcodebuild -downloadComponent MetalToolchain
 set -euo pipefail
 cd "${0:A:h}/.."
@@ -13,4 +13,8 @@ if [[ ! -x vendor/zig/zig ]]; then
   rm vendor/zig.tar.xz
 fi
 cd vendor/ghostty
-../zig/zig build -Demit-xcframework=true -Dxcframework-target=native -Demit-macos-app=false -Demit-exe=false -Doptimize=ReleaseFast
+# Without the patch, closing a terminal that is printing can freeze Harbor for good.
+git checkout -q -- src
+git apply ../../patches/ghostty-close-freeze.patch
+# Sentry's crash handler is left out: sessions inherit it, so any program that crashed in one ended Harbor too.
+../zig/zig build -Demit-xcframework=true -Dxcframework-target=native -Demit-macos-app=false -Demit-exe=false -Doptimize=ReleaseFast -Dsentry=false

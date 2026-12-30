@@ -1,0 +1,121 @@
+diff --git a/src/Surface.zig b/src/Surface.zig
+index 369bb23..7bcc07b 100644
+--- a/src/Surface.zig
++++ b/src/Surface.zig
+@@ -135,6 +135,10 @@ io: termio.Termio,
+ io_thread: termio.Thread,
+ io_thr: std.Thread,
+ 
++/// Harbor: set when the surface begins to close, so its threads stop waiting
++/// for the app thread, which waits for them.
++closing: std.atomic.Value(bool) = .init(false),
++
+ /// Terminal inspector
+ inspector: ?*inspectorpkg.Inspector = null,
+ 
+@@ -827,6 +831,11 @@ pub fn init(
+ }
+ 
+ pub fn deinit(self: *Surface) void {
++    // Harbor: nobody may wait for a thread that is about to stop.
++    self.closing.store(true, .release);
++    self.renderer_thread.mailbox.close(global.io());
++    self.io.mailbox.close();
++
+     // Stop search thread
+     if (self.search) |*s| s.deinit();
+ 
+diff --git a/src/apprt/surface.zig b/src/apprt/surface.zig
+index 3b1a04d..1e7e76d 100644
+--- a/src/apprt/surface.zig
++++ b/src/apprt/surface.zig
+@@ -197,12 +197,22 @@ pub const Mailbox = struct {
+         // Surface message sending is actually implemented on the app
+         // thread, so we have to rewrap the message with our surface
+         // pointer and send it to the app thread.
+-        return self.app.push(.{
++        const message: App.Message = .{
+             .surface_message = .{
+                 .surface = self.surface,
+                 .message = msg,
+             },
+-        }, timeout);
++        };
++        if (timeout != .forever) return self.app.push(message, timeout);
++
++        // Harbor: the app thread empties this queue, and it is also the one
++        // that joins our threads when the surface closes. So wait in short
++        // steps and give up once it closes, or both wait for each other.
++        while (!self.surface.closing.load(.acquire)) {
++            const size = self.app.push(message, .{ .ns = 10 * std.time.ns_per_ms });
++            if (size > 0) return size;
++        }
++        return 0;
+     }
+ };
+ 
+diff --git a/src/datastruct/blocking_queue.zig b/src/datastruct/blocking_queue.zig
+index 89ce57d..c042f86 100644
+--- a/src/datastruct/blocking_queue.zig
++++ b/src/datastruct/blocking_queue.zig
+@@ -71,6 +71,9 @@ pub fn BlockingQueue(
+         cond_not_full: std.Io.Condition = .init,
+         not_full_waiters: usize = 0,
+ 
++        /// Harbor: set once the reader is about to stop. See close.
++        closed: bool = false,
++
+         /// Allocate the blocking queue on the heap.
+         pub fn create(alloc: Allocator) Allocator.Error!*Self {
+             const ptr = try alloc.create(Self);
+@@ -84,6 +87,7 @@ pub fn BlockingQueue(
+                 .mutex = .init,
+                 .cond_not_full = .init,
+                 .not_full_waiters = 0,
++                .closed = false,
+             };
+ 
+             return ptr;
+@@ -96,6 +100,16 @@ pub fn BlockingQueue(
+             alloc.destroy(self);
+         }
+ 
++        /// Harbor: from now on a push to a full queue fails instead of waiting,
++        /// and pushes that wait already give up. The reader calls for this
++        /// before it joins a writer, which would otherwise wait for it forever.
++        pub fn close(self: *Self, io: std.Io) void {
++            self.mutex.lockUncancelable(io);
++            defer self.mutex.unlock(io);
++            self.closed = true;
++            self.cond_not_full.broadcast(io);
++        }
++
+         /// Push a value to the queue. This returns the total size of the
+         /// queue (unread items) after the push. A return value of zero
+         /// means that the push failed.
+@@ -110,6 +124,7 @@ pub fn BlockingQueue(
+                     .instant => return 0,
+ 
+                     .forever => {
++                        if (self.closed) return 0;
+                         self.not_full_waiters += 1;
+                         defer self.not_full_waiters -= 1;
+                         self.cond_not_full.waitUncancelable(io, &self.mutex);
+diff --git a/src/termio/mailbox.zig b/src/termio/mailbox.zig
+index a053aaa..6419f86 100644
+--- a/src/termio/mailbox.zig
++++ b/src/termio/mailbox.zig
+@@ -97,6 +97,13 @@ pub const Mailbox = union(enum) {
+         }
+     }
+ 
++    /// Harbor: see BlockingQueue.close.
++    pub fn close(self: *Mailbox) void {
++        switch (self.*) {
++            .spsc => |*v| v.queue.close(global.io()),
++        }
++    }
++
+     /// Notify that there are new messages. This may be a noop depending
+     /// on the writer type.
+     pub fn notify(self: *Mailbox) void {

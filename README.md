@@ -23,9 +23,8 @@ It is made for one person running a dozen agents at once. Sessions sort into pro
 ## Install
 
 1. [Download `Harbor.zip`](https://github.com/Yusang-park/harbor/releases/latest/download/Harbor.zip), unzip it and move `Harbor.app` to Applications.
-2. Install tmux: `brew install tmux`.
-3. The app is not notarized, so open it the first time by right-clicking `Harbor.app` and choosing Open, or run `xattr -dr com.apple.quarantine /Applications/Harbor.app`.
-4. For dictation, run `scripts/setup-voice.sh` from this repository once.
+2. The app is not notarized, so open it the first time by right-clicking `Harbor.app` and choosing Open, or run `xattr -dr com.apple.quarantine /Applications/Harbor.app`.
+3. For dictation, run `scripts/setup-voice.sh` from this repository once.
 
 ## Contents
 
@@ -149,17 +148,20 @@ Building needs an Apple silicon Mac with macOS 14 or later, Xcode with its Metal
 
 ```sh
 xcodebuild -downloadComponent MetalToolchain   # once
-scripts/build-engine.sh                        # builds the Ghostty 1.4.0 engine into vendor/ (once)
+scripts/build-engine.sh                        # builds the Ghostty 1.4.0 engine with patches/ into vendor/ (once)
+scripts/build-tmux.sh                          # builds tmux 3.7b with patches/ into vendor/ (once)
 scripts/setup-voice.sh                         # installs the local speech model (once)
 scripts/build-app.sh                           # builds dist/Harbor.app
 swift test                                     # runs the core tests
 ```
 
-Copy `dist/Harbor.app` to `~/Applications`. macOS asks for microphone access the first time dictation is used.
+Delete `~/Applications/Harbor.app` and copy `dist/Harbor.app` there. Copying over it instead can end every session, because the tmux server runs from inside the app. macOS asks for microphone access the first time dictation is used.
 
 ## How it works
 
 - Every session runs on a private tmux server at `~/Library/Application Support/Harbor/tmux.sock`, so quitting Harbor does not stop it.
+- Harbor brings its own tmux 3.7b. The usual one gives up on an image that takes more than five seconds to arrive, and prints the rest of it as text; the patch in `patches/` waits as long as data keeps coming. A new tmux is used once the running server has ended, which ends its sessions too.
+- The Ghostty engine is built with a patch and without its crash handler. The patch keeps Harbor from freezing when a terminal that is printing is closed, as a change of tabs does. The handler is passed on to every program in the sessions, and one that crashed there ended Harbor too. Harbor's own crashes are in `~/Library/Logs/DiagnosticReports`.
 - State is saved in the same folder: `workspace.json` (tabs, positions, names, folders, conversations), `settings.json`, `accounts.json`, `automations.json` and `todos.json`. Plain shell output is not restored after a restart.
 - After a restart, Claude Code conversations are found in each account's `sessions` folder (`~/.claude/sessions` for the default account) and Codex conversations in `~/.codex/state_5.sqlite`.
 - Codex uses its one login in `~/.codex`.
@@ -177,8 +179,8 @@ Copy `dist/Harbor.app` to `~/Applications`. macOS asks for microphone access the
 | Translation instructions | `Sources/Harbor/Assistant/AssistantProcess.swift` |
 | On-screen wording | `Sources/Harbor/App/Labels.swift` |
 | Font and colors | your Ghostty config (`~/.config/ghostty/config`) |
-| tmux behavior | `Resources/tmux.conf` |
+| tmux behavior | `Resources/tmux.conf`, and `patches/` for its source |
 
 ## License
 
-[MIT](LICENSE). Ghostty and the JetBrains Mono font, which Harbor includes, keep their own licenses.
+[MIT](LICENSE). Ghostty, tmux with its libraries, and the JetBrains Mono font, which Harbor includes, keep their own licenses.

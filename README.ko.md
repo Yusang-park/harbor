@@ -23,9 +23,8 @@ Harbor는 Electron이나 웹뷰 없이 [Ghostty](https://ghostty.org)의 터미�
 ## 설치
 
 1. [`Harbor.zip`을 다운로드](https://github.com/Yusang-park/harbor/releases/latest/download/Harbor.zip)해 압축을 풀고 `Harbor.app`을 응용 프로그램 폴더로 옮기세요.
-2. tmux를 설치하세요: `brew install tmux`
-3. 공증받지 않은 앱이므로, 처음 실행할 때는 `Harbor.app`을 오른쪽 클릭해 '열기'를 선택하거나 `xattr -dr com.apple.quarantine /Applications/Harbor.app`을 실행하세요.
-4. 음성 입력을 이용하려면 이 저장소의 `scripts/setup-voice.sh`를 한 번 실행하세요.
+2. 공증받지 않은 앱이므로, 처음 실행할 때는 `Harbor.app`을 오른쪽 클릭해 '열기'를 선택하거나 `xattr -dr com.apple.quarantine /Applications/Harbor.app`을 실행하세요.
+3. 음성 입력을 이용하려면 이 저장소의 `scripts/setup-voice.sh`를 한 번 실행하세요.
 
 ## 목차
 
@@ -149,17 +148,20 @@ harbor automation add --name "검색 확인" --time 10:00 --day 2027-01-28 "exam
 
 ```sh
 xcodebuild -downloadComponent MetalToolchain   # 최초 한 번
-scripts/build-engine.sh                        # Ghostty 1.4.0 엔진을 vendor/에 빌드 (최초 한 번)
+scripts/build-engine.sh                        # patches/를 적용한 Ghostty 1.4.0 엔진을 vendor/에 빌드 (최초 한 번)
+scripts/build-tmux.sh                          # patches/를 적용한 tmux 3.7b를 vendor/에 빌드 (최초 한 번)
 scripts/setup-voice.sh                         # 로컬 음성 모델 설치 (최초 한 번)
 scripts/build-app.sh                           # dist/Harbor.app 빌드
 swift test                                     # 핵심 테스트 실행
 ```
 
-빌드한 `dist/Harbor.app`을 `~/Applications`에 복사해 설치합니다. 음성 입력을 처음 사용할 때 macOS가 마이크 권한을 요청합니다.
+설치할 때는 기존 `~/Applications/Harbor.app`을 삭제한 뒤 `dist/Harbor.app`을 복사하세요. tmux 서버가 앱 안에서 실행되므로, 덮어쓰면 모든 세션이 종료될 수 있습니다. 음성 입력을 처음 사용할 때 macOS가 마이크 권한을 요청합니다.
 
 ## 동작 방식
 
 - 모든 세션은 `~/Library/Application Support/Harbor/tmux.sock`의 전용 tmux 서버에서 실행되므로, Harbor를 종료해도 멈추지 않습니다.
+- Harbor에는 tmux 3.7b가 포함되어 있습니다. 기본 tmux는 전송에 5초 넘게 걸리는 이미지를 중간에 끊고 나머지를 텍스트로 출력하지만, `patches/`의 패치를 적용하면 데이터가 들어오는 동안 계속 기다립니다. 새 tmux는 실행 중인 서버가 종료된 후부터 사용되며, 서버가 종료되면 세션도 함께 종료됩니다.
+- Ghostty 엔진은 패치를 적용하고 크래시 핸들러를 제외해 빌드합니다. 패치는 탭을 전환할 때처럼 출력 중인 터미널이 닫힐 때 Harbor가 멈추는 문제를 막습니다. 크래시 핸들러는 세션의 모든 프로그램에 상속되어, 프로그램 하나가 크래시하면 Harbor까지 종료되었습니다. Harbor 자체의 크래시 기록은 `~/Library/Logs/DiagnosticReports`에서 확인할 수 있습니다.
 - 상태는 같은 폴더에 저장됩니다: `workspace.json`(탭, 위치, 이름, 폴더, 대화), `settings.json`, `accounts.json`, `automations.json`, `todos.json`. 일반 셸의 출력은 재시동 후 복원되지 않습니다.
 - 재시동 후 Claude Code 대화는 각 계정의 `sessions` 폴더(기본 계정은 `~/.claude/sessions`)에서, Codex 대화는 `~/.codex/state_5.sqlite`에서 찾습니다.
 - Codex는 `~/.codex`에 저장된 로그인 하나를 사용합니다.
@@ -177,8 +179,8 @@ swift test                                     # 핵심 테스트 실행
 | 번역 지침 | `Sources/Harbor/Assistant/AssistantProcess.swift` |
 | 화면 문구 | `Sources/Harbor/App/Labels.swift` |
 | 글꼴과 색상 | Ghostty 설정 파일(`~/.config/ghostty/config`) |
-| tmux 동작 | `Resources/tmux.conf` |
+| tmux 동작 | `Resources/tmux.conf`, 소스 수정은 `patches/` |
 
 ## 라이선스
 
-[MIT](LICENSE) 라이선스를 따릅니다. Harbor에 포함된 Ghostty와 JetBrains Mono 글꼴에는 각각의 라이선스가 적용됩니다.
+[MIT](LICENSE) 라이선스를 따릅니다. Harbor에 포함된 Ghostty, tmux와 관련 라이브러리, JetBrains Mono 글꼴에는 각각의 라이선스가 적용됩니다.
