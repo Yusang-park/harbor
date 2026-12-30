@@ -1,0 +1,37 @@
+--- a/input.c
++++ b/input.c
+@@ -815,6 +815,26 @@
+ 	event_add(&ictx->ground_timer, &tv);
+ }
+ 
++/*
++ * Harbor: an image passed through to the terminal is one long sequence, which
++ * takes more than five seconds on a busy Mac. While its data keeps arriving,
++ * start the timer again, or the rest of the image is printed as text.
++ */
++static void
++input_extend_passthrough(struct input_ctx *ictx)
++{
++	static const char	prefix[] = "tmux;";
++	const size_t		prefixlen = (sizeof prefix) - 1;
++
++	if (ictx->state != &input_state_dcs_handler &&
++	    ictx->state != &input_state_dcs_escape)
++		return;
++	if (ictx->input_len < prefixlen ||
++	    memcmp(ictx->input_buf, prefix, prefixlen) != 0)
++		return;
++	input_start_ground_timer(ictx);
++}
++
+ /* Reset cell state to default. */
+ static void
+ input_reset_cell(struct input_ctx *ictx)
+@@ -1047,6 +1067,7 @@
+ 	log_debug("%s: %%%u %s, %zu bytes: %.*s", __func__, wp->id,
+ 	    ictx->state->name, len, (int)len, buf);
+ 
++	input_extend_passthrough(ictx);
+ 	input_parse(ictx, buf, len);
+ 	screen_write_stop(sctx);
+ }

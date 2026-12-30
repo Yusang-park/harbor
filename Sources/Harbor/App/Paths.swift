@@ -27,5 +27,6 @@ enum Paths {
     static let claudeAccounts = support.appending(path: "claude-accounts")
     static let orcaProfiles = URL.applicationSupportDirectory.appending(path: "orca/claude-profiles")
     static let codex = URL.homeDirectory.appending(path: ".local/bin/codex")
-    static let tmux = "/opt/homebrew/bin/tmux"
+    /// Harbor's own build: Homebrew's cuts off an image that takes more than five seconds and prints the rest as text.
+    static let tmux = Bundle.main.bundleURL.appending(path: "Contents/Helpers/tmux").path
 }

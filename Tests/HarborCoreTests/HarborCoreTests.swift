@@ -16,6 +16,15 @@ final class HarborCoreTests: XCTestCase {
         XCTAssertEqual(AgentTitle.clean("zsh"), "zsh")
     }
 
+    func testImageDataIsNoTitle() {
+        XCTAssertTrue(AgentTitle.isImageData("Gm=1,q=2;7KqD0mmAnsUeQKj5zI2PscU2+WSIqUm4"))
+        XCTAssertTrue(AgentTitle.isImageData("Ga=T,U=1,q=2,f=100,i=108,c=8,r=8,p=1,m=1;iVBORw0KGgo"))
+        XCTAssertTrue(AgentTitle.isImageData("Ga=p,U=1,q=2,i=203,c=25,r=7,p=1"))
+        XCTAssertFalse(AgentTitle.isImageData("✳ Gm=1 in the title"))
+        XCTAssertFalse(AgentTitle.isImageData("Go through the todos; then ship"))
+        XCTAssertFalse(AgentTitle.isImageData(""))
+    }
+
     func testShellQuote() {
         XCTAssertEqual(shellQuote("/a b/it's"), "'/a b/it'\\''s'")
     }

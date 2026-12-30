@@ -435,7 +435,8 @@ final class WorkspaceStore: ObservableObject {
             let isDismissed = read.isWaiting && nextSessions[id]!.dismissed?.covers(item.reading) == true
             let status = isDismissed ? .idle : read
             nextStatuses[id] = status
-            nextTitles[id] = displayTitle(item.pane)
+            // The title before it stays until the agent sets a new one.
+            nextTitles[id] = AgentTitle.isImageData(item.pane.title) ? liveTitles[id] ?? Labels.agent : displayTitle(item.pane)
             if !item.reading.note.isEmpty { nextNotes[id] = item.reading.note }
             // Saved at most once a minute.
             if status == .working, Date().timeIntervalSince(sessions[id]?.lastActive ?? .distantPast) > 60 { nextSessions[id]!.lastActive = Date() }

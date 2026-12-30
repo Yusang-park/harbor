@@ -13,6 +13,12 @@ public enum AgentTitle {
         return isWorking(title) || idleMarks.contains(first)
     }
 
+    /// tmux takes a piece of an image as the title when it cut the image off on its way to the terminal,
+    /// such as "Gm=1,q=2;iVBORw0KGgo".
+    public static func isImageData(_ title: String) -> Bool {
+        title.range(of: #"^G[A-Za-z]=[^,;\s]+(,[A-Za-z]=[^,;\s]+)*(;|$)"#, options: .regularExpression) != nil
+    }
+
     /// The title without its leading status mark.
     public static func clean(_ title: String) -> String {
         hasMark(title) ? String(title.dropFirst().drop { $0 == " " }) : title
